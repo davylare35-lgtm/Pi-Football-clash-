@@ -4,19 +4,46 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Pi Football Clash</title>
-  <link rel="stylesheet" href="style.css?v=2" />
+  <link rel="stylesheet" href="style.css?v=3" />
   <script src="https://minepi.com"></script>
 </head>
 <body>
 
+  <!-- MENU LATÉRAL (3 BARRES) -->
+  <div id="side-drawer" class="drawer hidden">
+    <div class="drawer-content">
+      <div class="drawer-header">
+        <h3>⚽ Menu Principal</h3>
+        <button type="button" class="btn-close" onclick="toggleMenu()">✕</button>
+      </div>
+      <ul class="drawer-list">
+        <li onclick="naviguerVers('duels')">🏠 Accueil & Duels Libres</li>
+        <li onclick="lancerEntrainementSolo()">🎯 Entraînement Solo (IA Gratuit)</li>
+        <li onclick="naviguerVers('mondial')">🌍 Coupe du Monde (Salles 8/Pays)</li>
+        <li onclick="naviguerVers('vestiaire')">👕 Vestiaire & Choix des Tenues</li>
+        <li onclick="naviguerVers('palmares')">🏆 Palmarès, Badges & Supporters</li>
+        <li onclick="naviguerVers('regles')">📜 Règles & Répartition des Pi</li>
+      </ul>
+      <div class="drawer-footer">
+        <p>11 vs 11 • Écosystème Pi Network</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- EN-TÊTE PRINCIPAL -->
   <header>
-    <div>
-      <h1>⚽ Pi Football Clash</h1>
-      <p id="user-status">Mode Invité (Non connecté)</p>
+    <div style="display:flex;align-items:center;gap:8px">
+      <button type="button" class="btn-menu" id="btn-hamburger" onclick="toggleMenu()" title="Menu">☰</button>
+      <button type="button" class="btn-back hidden" id="btn-retour" onclick="retourArriere()">⬅️ Retour</button>
+      <div>
+        <h1>⚽ Pi Football Clash</h1>
+        <p id="user-status">Mode Invité (Non connecté)</p>
+      </div>
     </div>
     <button type="button" class="btn-pi" id="btn-login" onclick="connecterPi()">Connexion Pi</button>
   </header>
 
+  <!-- BARRE DE NAVIGATION PRINCIPALE (CONSERVÉE) -->
   <nav>
     <button type="button" id="tab-duels" class="active" onclick="showTab('duels')">Duels</button>
     <button type="button" id="tab-terrain" onclick="showTab('terrain')">Match Live</button>
@@ -24,6 +51,14 @@
     <button type="button" id="tab-equipe" onclick="showTab('equipe')">Mon Club</button>
   </nav>
 
+  <!-- PROCLAMATION DES VICTOIRES & BADGES SUR L'ACCUEIL -->
+  <div id="proclamation-banner" class="proclamation-box">
+    <span id="proclamation-text">🏆 Dernier Champion : FC Lomé (Vainqueur Duel Libre) • 🎖️ Badge Actif : Recrue</span>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- SECTION 1 : ACCUEIL & DUELS LIBRES (ARCHITECTURE CONSERVÉE) -->
+  <!-- ========================================================= -->
   <div id="sec-duels" class="section">
     <div id="alarm-banner" class="alarm-box hidden">
       <div>
@@ -36,6 +71,17 @@
     <div id="box-programmes" class="hidden">
       <h3 style="font-size:13px;margin-bottom:6px;color:#fbbf24">⏱️ Matchs programmés</h3>
       <div id="liste-programmes"></div>
+    </div>
+
+    <!-- ACCÈS RAPIDE ENTRAÎNEMENT SOLO IA -->
+    <div class="card solo-banner">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div style="font-size:13px;font-weight:800;color:#34d399">🎯 Terrain d'Entraînement Solo (11 vs 11 IA)</div>
+          <div style="font-size:11px;color:#cbd5e1">Testez vos mouvements, passes et tirs gratuitement.</div>
+        </div>
+        <button type="button" class="btn-pi" style="background:#10b981;color:#fff" onclick="lancerEntrainementSolo()">Tester</button>
+      </div>
     </div>
 
     <div class="card">
@@ -57,97 +103,110 @@
       <label for="in-mise">Catégorie & Récompense</label>
       <select id="in-mise">
         <option value="0">Entraînement / Match Amical (Gratuit)</option>
-        <option value="0.5">Défi Classé - Inscription 0.5 Pi (Gain : 0.95 Pi)</option>
-        <option value="1">Défi Élite - Inscription 1 Pi (Gain : 1.90 Pi)</option>
+        <option value="0.25" selected>Duel Libre Officiel - Mise 0.25 Pi (Gain 80% : 0.40 Pi)</option>
       </select>
 
-      <button type="button" class="btn-main" onclick="creerDefi()">Publier l'invitation</button>
+      <button type="button" class="btn-main" onclick="creerDefi()">Publier l'invitation (Expire après 72h)</button>
     </div>
 
     <div>
-      <h3 style="font-size:13px;margin-bottom:8px;color:#e2e8f0">🔥 Invitations ouvertes</h3>
+      <h3 style="font-size:13px;margin-bottom:8px;color:#e2e8f0">🔥 Invitations ouvertes (Actives 72h)</h3>
       <div id="liste-defis"></div>
+    </div>
+
+    <!-- INVITATIONS EXPIRÉES (72H) RELANÇABLES -->
+    <div id="box-expires" class="hidden" style="margin-top:12px">
+      <h3 style="font-size:13px;margin-bottom:6px;color:#f87171">⌛ Invitations expirées (+72h)</h3>
+      <div id="liste-expires"></div>
+    </div>
+
+    <!-- CHAT DUEL LIBRE EN SOLO -->
+    <div class="card" style="margin-top:12px">
+      <h2>💬 Chat des Duels Libres</h2>
+      <div id="chat-duel-messages" class="chat-box">
+        <div class="chat-msg"><em>Bienvenue dans le salon des duels libres. Échangez avec votre adversaire ici.</em></div>
+      </div>
+      <div class="chat-input-row">
+        <input type="text" id="in-chat-duel" placeholder="Message à votre adversaire..." />
+        <button type="button" class="btn-pi" onclick="envoyerChatDuel()">Envoyer</button>
+      </div>
     </div>
   </div>
 
+  <!-- ========================================================= -->
+  <!-- SECTION 2 : TERRAIN LIVE 11 VS 11 ULTRA-RÉALISTE           -->
+  <!-- ========================================================= -->
   <div id="sec-terrain" class="section hidden">
     <div class="scoreboard">
       <div class="team-box">
-        <span style="width:9px;height:9px;border-radius:50%;background:#f59e0b;display:inline-block"></span>
-        <span id="team-a-name">Mon Club</span>
+        <span id="dot-team-a" style="width:9px;height:9px;border-radius:50%;background:#f59e0b;display:inline-block"></span>
+        <span id="team-a-name">Mon Club (11)</span>
         <span class="score-num" id="score-a" style="margin-left:auto">0</span>
       </div>
       <div style="text-align:center">
-        <span id="mode-badge" style="background:#059669;color:#fff;font-size:9px;font-weight:800;padding:2px 6px;border-radius:4px">ENTRAÎNEMENT</span>
-        <div id="chrono" style="font-size:12px;font-weight:800;margin-top:2px">01:00</div>
+        <span id="mode-badge" style="background:#059669;color:#fff;font-size:9px;font-weight:800;padding:2px 6px;border-radius:4px">SOLO IA</span>
+        <div id="chrono" style="font-size:12px;font-weight:800;margin-top:2px">02:00</div>
       </div>
       <div class="team-box" style="justify-content:flex-end">
         <span class="score-num" id="score-b" style="color:#38bdf8;margin-right:auto">0</span>
-        <span id="team-b-name">Adversaire</span>
-        <span style="width:9px;height:9px;border-radius:50%;background:#0284c7;display:inline-block"></span>
+        <span id="team-b-name">IA Club (11)</span>
+        <span id="dot-team-b" style="width:9px;height:9px;border-radius:50%;background:#0284c7;display:inline-block"></span>
       </div>
     </div>
 
-    <div class="canvas-wrap">
-      <canvas id="stade" width="360" height="450"></canvas>
-      <div id="goal-msg" class="goal-banner hidden">⚽ BUUUUT !</div>
+    <!-- BARRE D'OUTILS TERRAIN (PLEIN ÉCRAN & MAILLOTS) -->
+    <div class="terrain-toolbar">
+      <button type="button" class="btn-tool" onclick="naviguerVers('vestiaire')">👕 Tenues</button>
+      <span style="font-size:10px;color:#cbd5e1">11 vs 11 • Arbitres & Public Live</span>
+      <button type="button" class="btn-tool" id="btn-fullscreen" onclick="togglePleinEcran()">⛶ Plein Écran</button>
     </div>
 
-    <div class="comment-bar" id="commentaire">Glissez le joystick à gauche pour courir et appuyez sur TIRER !</div>
-
-    <div class="controls-box">
-      <div class="joy-base" id="joy-zone">
-        <div class="joy-stick" id="joy-knob"></div>
+    <div id="game-container" class="game-arena">
+      <div class="canvas-wrap">
+        <canvas id="stade" width="360" height="480"></canvas>
+        <div id="goal-msg" class="goal-banner hidden">⚽ BUUUUT !</div>
+        <button type="button" class="btn-exit-fs hidden" id="btn-exit-fs" onclick="togglePleinEcran()">✕ Quitter Plein Écran</button>
       </div>
-      <div class="actions-col">
-        <button type="button" class="btn-shoot" onpointerdown="tirer()">⚽ TIRER</button>
-        <div class="row-2">
-          <button type="button" class="btn-sub" onpointerdown="sprint=true" onpointerup="sprint=false" onpointerleave="sprint=false">⚡ Sprint</button>
-          <button type="button" class="btn-sub" style="background:#059669" onclick="startMatch('ENTRAÎNEMENT','IA Club',0)">🎯 Gratuit</button>
+
+      <div class="comment-bar" id="commentaire">Contrôlez le joueur marqué • Flèche dorée = porteur du ballon !</div>
+
+      <!-- COMMANDES SÉPARÉES : JOYSTICK À GAUCHE / PASSE & TIR À DROITE -->
+      <div class="controls-split">
+        <div class="controls-left">
+          <div class="joy-base" id="joy-zone">
+            <div class="joy-stick" id="joy-knob"></div>
+          </div>
+          <span class="ctrl-label">Direction 360°</span>
+        </div>
+
+        <div class="controls-right">
+          <div class="action-buttons-row">
+            <button type="button" class="btn-pass" onpointerdown="fairePasse()">👟 PASSE</button>
+            <button type="button" class="btn-shoot" onpointerdown="tirer()">⚽ TIRER</button>
+          </div>
+          <div class="sub-buttons-row">
+            <button type="button" class="btn-sub" onpointerdown="sprint=true" onpointerup="sprint=false" onpointerleave="sprint=false">⚡ Sprint</button>
+            <button type="button" class="btn-sub" style="background:#059669" onclick="lancerEntrainementSolo()">🎯 Reset Solo</button>
+          </div>
         </div>
       </div>
     </div>
   </div>
 
+  <!-- ========================================================= -->
+  <!-- SECTION 3 : COUPE EXPRESS 8 ÉQUIPES (CONSERVÉE)           -->
+  <!-- ========================================================= -->
   <div id="sec-tournoi" class="section hidden">
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-        <h2 style="margin:0">🏆 Coupe Express (8 Équipes)</h2>
+        <h2 style="margin:0">⚡ Coupe Express (8 Équipes)</h2>
         <span id="coupe-count" class="badge-free">6 / 8 inscrits</span>
       </div>
-      <p style="font-size:12px;color:#cbd5e1;margin-bottom:12px">Tournoi d'adresse. Dès la 8e équipe inscrite, les Quarts de finale démarrent automatiquement.</p>
-      <button type="button" class="btn-gold" id="btn-coupe" onclick="rejoindreCoupe()">Rejoindre le Tournoi (1 Pi • Prix : 7 Pi)</button>
+      <p style="font-size:12px;color:#cbd5e1;margin-bottom:12px">Tournoi rapide. Dès la 8e équipe inscrite, les Quarts de finale démarrent automatiquement.</p>
+      <button type="button" class="btn-gold" id="btn-coupe" onclick="rejoindreCoupe()">Rejoindre Coupe Express (1 Pi)</button>
     </div>
 
     <div class="card">
       <h2>📋 Tableau des Quarts</h2>
       <div id="coupe-arbre" style="font-size:12px;color:#94a3b8">En attente des 8 participants (encore 2 places)...</div>
-    </div>
-  </div>
-
-  <div id="sec-equipe" class="section hidden">
-    <div class="card">
-      <h2>👕 Gestion du Club</h2>
-      <p style="font-size:12px;color:#cbd5e1">Note actuelle : <strong id="club-note" style="color:#34d399">Académie (65/100)</strong></p>
-
-      <div class="shop-item">
-        <div>
-          <div style="font-size:13px;font-weight:700">⚡ Pack Entraînement (+5 Note)</div>
-          <div style="font-size:11px;color:#94a3b8">Vitesse et précision de tir</div>
         </div>
-        <button type="button" class="btn-pi" onclick="acheterPack('Pack Entraînement',0.5,5)">0.5 Pi</button>
-      </div>
-
-      <div class="shop-item">
-        <div>
-          <div style="font-size:13px;font-weight:700">🌟 Buteur Star Élite (+23 Note)</div>
-          <div style="font-size:11px;color:#94a3b8">Niveau Élite (88/100)</div>
-        </div>
-        <button type="button" class="btn-pi" onclick="acheterPack('Buteur Star Élite',1.5,23)">1.5 Pi</button>
-      </div>
-    </div>
-  </div>
-
-  <script src="game.js?v=2"></script>
-</body>
-        </html>
