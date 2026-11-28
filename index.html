@@ -210,3 +210,26 @@
       <h2>📋 Tableau des Quarts</h2>
       <div id="coupe-arbre" style="font-size:12px;color:#94a3b8">En attente des 8 participants (encore 2 places)...</div>
         </div>
+<!-- CONNEXION FIREBASE - PROJET AFFRONTEMENT DE FOOTBALL -->
+<script type="module">
+  import { initializeApp } from "https://gstatic.com";
+  import { getFirestore, collection, addDoc, getDocs, onSnapshot, query, orderBy } from "https://gstatic.com";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyBZNWKvI_gBJg_nYeRBgTmVCYkYeeAFW8Y",
+    authDomain: "football-clash-37e08.firebaseapp.com",
+    projectId: "football-clash-37e08",
+    storageBucket: "football-clash-37e08.firebasestorage.app",
+    messagingSenderId: "862171975621",
+    appId: "1:862171975621:web:5b51009b6f10509ebd45ac"
+  };
+
+  // Initialisation de Firebase et de la base de données Firestore
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+
+  // Rendre la base de données accessible à votre jeu
+  window.db = db;
+  window.firestoreTools = { collection, addDoc, getDocs, onSnapshot, query, orderBy };
+  console.log("✅ Connecté à Firebase avec succès !");
+</script>
