@@ -1,67 +1,135 @@
-// ==========================================
-// 1. INITIALISATION & DONNÉES GLOBALES
-// ==========================================
+// =========================================================
+// 1. INITIALISATION, ÉTAT GLOBAL & HISTORIQUE NAVIGATION
+// =========================================================
 let piUser = null;
-let clubNote = parseInt(localStorage.getItem('pfc_note')) || 65;
+let historiqueVues = ['duels'];
+let vueActuelle = 'duels';
+
+// Endurance & Niveau du Club (Départ : Académie 60/100 -> Max 90/100)
+let clubEndurance = parseInt(localStorage.getItem('pfc_endurance')) || 60;
+let clubRang = localStorage.getItem('pfc_rang') || "Académie";
+
+// Tenues / Maillots choisis
+let tenueA = { principal: '#f59e0b', secondaire: '#1e293b' };
+let tenueB = { principal: '#0284c7', secondaire: '#ffffff' };
+
+// Duels libres avec gestion d'expiration 72h (259200000 ms)
+const DUREE_72H = 72 * 3600 * 1000;
 let defis = JSON.parse(localStorage.getItem('pfc_defis')) || [
-  { id: 1, club: "Lions de Dakar", date: "Aujourd'hui", heure: "20:00", mise: 0 },
-  { id: 2, club: "Aigles de Carthage", date: "Aujourd'hui", heure: "21:30", mise: 0.5 }
+  { id: 101, club: "Lions de Dakar", date: "Aujourd'hui", heure: "20:00", mise: 0, creeLe: Date.now() },
+  { id: 102, club: "FC Lomé Stars", date: "Aujourd'hui", heure: "21:30", mise: 0.25, creeLe: Date.now() }
 ];
+let defisExpires = JSON.parse(localStorage.getItem('pfc_expires')) || [];
 let matchsProgrammes = JSON.parse(localStorage.getItem('pfc_prog')) || [];
+
+// Coupe Express & Coupe du Monde
 let coupeInscrits = 6;
 let inscritCoupe = false;
+let estSupporterMondial = false;
+let paysSupporter = "";
 
-// Initialisation sécurisée du SDK Pi Network
+const sallesPays = {
+  "Togo": { inscrits: 6, equipes: ["FC Lomé", "Éperviers Pi", "Kara United", "Sokodé FC", "Atakpamé Stars", "Dapaong City"] },
+  "Côte d'Ivoire": { inscrits: 5, equipes: ["Abidjan Stars", "Éléphants Pi", "Bouaké FC", "Yamoussoukro AC", "San-Pédro United"] },
+  "Sénégal": { inscrits: 7, equipes: ["Dakar Lions", "Teranga Pi", "Saint-Louis FC", "Thiès United", "Ziguinchor AC", "Touba Stars", "Kaolack FC"] },
+  "Cameroun": { inscrits: 4, equipes: ["Douala Lions", "Yaoundé FC", "Garoua Stars", "Bafoussam United"] },
+  "Bénin": { inscrits: 6, equipes: ["Cotonou FC", "Guépards Pi", "Porto-Novo AC", "Parakou Stars", "Abomey United", "Ouidah FC"] },
+  "France": { inscrits: 5, equipes: ["Paris Pi FC", "Lyon Stars", "Marseille United", "Lille AC", "Bordeaux FC"] }
+};
+
 document.addEventListener("DOMContentLoaded", () => {
   if (window.Pi) {
     try {
-      window.Pi.init({ version: "2.0", sandbox: true }); // Passez sandbox à false en production
+      window.Pi.init({ version: "2.0", sandbox: true }); // Passez à false en production
     } catch (e) {
-      console.warn("Erreur init Pi SDK :", e);
+      console.warn("SDK Pi en attente :", e);
     }
   }
+  verifierExpirations72h();
   majInterfaceClub();
   afficherDefis();
+  afficherExpires();
   afficherProgrammes();
+  changerSallePays();
   initJoystick();
-  dessinerTerrainStatique();
-  setInterval(verifierAlarmes, 10000);
+  initEquipes11v11();
+  dessinerStadeUltraRealiste();
+  setInterval(verifierExpirations72h, 30000);
 });
 
-// ==========================================
-// 2. NAVIGATION ENTRE LES ONGLETS
-// ==========================================
-function showTab(tabName) {
-  const sections = ['duels', 'terrain', 'tournoi', 'equipe'];
-  sections.forEach(sec => {
+// =========================================================
+// 2. MENU 3 BARRES, BOUTON RETOUR & NAVIGATION
+// =========================================================
+function toggleMenu() {
+  const drawer = document.getElementById('side-drawer');
+  if (drawer) drawer.classList.toggle('hidden');
+}
+
+function naviguerVers(section) {
+  const drawer = document.getElementById('side-drawer');
+  if (drawer) drawer.classList.add('hidden');
+  showTab(section);
+}
+
+function showTab(tabName, depuisRetour = false) {
+  const toutesSections = ['duels', 'terrain', 'tournoi', 'equipe', 'mondial', 'vestiaire', 'palmares', 'regles'];
+  toutesSections.forEach(sec => {
     const elSec = document.getElementById('sec-' + sec);
-    const elTab = document.getElementById('tab-' + sec);
     if (elSec) elSec.classList.add('hidden');
+  });
+
+  const ongletsPrincipaux = ['duels', 'terrain', 'tournoi', 'equipe'];
+  ongletsPrincipaux.forEach(tab => {
+    const elTab = document.getElementById('tab-' + tab);
     if (elTab) elTab.classList.remove('active');
   });
 
-  const activeSec = document.getElementById('sec-' + tabName);
-  const activeTab = document.getElementById('tab-' + tabName);
-  if (activeSec) activeSec.classList.remove('hidden');
-  if (activeTab) activeTab.classList.add('active');
+  const targetSec = document.getElementById('sec-' + tabName);
+  if (targetSec) targetSec.classList.remove('hidden');
+
+  const targetTab = document.getElementById('tab-' + tabName);
+  if (targetTab) targetTab.classList.add('active');
+
+  if (!depuisRetour && tabName !== vueActuelle) {
+    historiqueVues.push(tabName);
+  }
+  vueActuelle = tabName;
+
+  // Gestion du bouton Retour
+  const btnRetour = document.getElementById('btn-retour');
+  if (btnRetour) {
+    if (historiqueVues.length > 1 && tabName !== 'duels') {
+      btnRetour.classList.remove('hidden');
+    } else {
+      btnRetour.classList.add('hidden');
+    }
+  }
 
   if (tabName === 'terrain' && !matchEnCours) {
-    dessinerTerrainStatique();
+    dessinerStadeUltraRealiste();
   }
 }
 
-// ==========================================
-// 3. CONNEXION PI NETWORK & PAIEMENTS
-// ==========================================
+function retourArriere() {
+  if (historiqueVues.length > 1) {
+    historiqueVues.pop();
+    const precedente = historiqueVues[historiqueVues.length - 1] || 'duels';
+    showTab(precedente, true);
+  } else {
+    showTab('duels', true);
+  }
+}
+
+// =========================================================
+// 3. CONNEXION PI NETWORK & PAIEMENTS SÉCURISÉS
+// =========================================================
 function connecterPi() {
   if (!window.Pi) {
-    alert("⚠️ Veuillez ouvrir l'application dans le Pi Browser pour connecter votre compte Pi.");
+    alert("⚠️ Ouvrez l'application dans le Pi Browser pour connecter votre compte Pi.");
     return;
   }
-
-  const scopes = ['username', 'payments'];
-  window.Pi.authenticate(scopes, onIncompletePaymentFound)
-    .then(function(auth) {
+  window.Pi.authenticate(['username', 'payments'], (p) => console.log("Paiement incomplet:", p))
+    .then(auth => {
       piUser = auth.user;
       document.getElementById('user-status').textContent = "✅ Connecté : @" + piUser.username;
       const btn = document.getElementById('btn-login');
@@ -69,53 +137,37 @@ function connecterPi() {
       btn.style.background = "#059669";
       btn.style.color = "#fff";
     })
-    .catch(function(error) {
-      console.error(error);
-      alert("Connexion annulée ou impossible. Vérifiez que vous êtes sur Pi Browser.");
-    });
+    .catch(() => alert("Connexion Pi annulée."));
 }
 
-function onIncompletePaymentFound(payment) {
-  console.log("Paiement incomplet détecté :", payment);
-}
-
-function executerPaiementPi(montant, memo, onSuccessCallback) {
+function executerPaiementPi(montant, memo, onSuccess) {
   if (montant <= 0) {
-    onSuccessCallback();
+    onSuccess();
     return;
   }
-
   if (!window.Pi || !piUser) {
-    const simuler = confirm(`Mode Invité / Hors Pi Browser.\nVoulez-vous simuler le paiement de ${montant} Pi pour "${memo}" ?`);
-    if (simuler) onSuccessCallback();
+    const ok = confirm(`Mode Test / Invité.\nConfirmer le blocage de ${montant} Pi pour : ${memo} ?`);
+    if (ok) onSuccess();
     return;
   }
-
   window.Pi.createPayment({
     amount: parseFloat(montant),
     memo: memo,
     metadata: { app: "PiFootballClash" }
   }, {
-    onReadyForServerApproval: function(paymentId) {
-      console.log("Approbation serveur requise :", paymentId);
+    onReadyForServerApproval: (id) => console.log("Approbation serveur:", id),
+    onReadyForServerCompletion: (id, txid) => {
+      console.log("Transaction validée:", txid);
+      onSuccess();
     },
-    onReadyForServerCompletion: function(paymentId, txid) {
-      console.log("Transaction terminée :", txid);
-      onSuccessCallback();
-    },
-    onCancel: function(paymentId) {
-      alert("Paiement annulé.");
-    },
-    onError: function(error, payment) {
-      console.error("Erreur paiement :", error);
-      alert("Erreur lors du paiement Pi.");
-    }
+    onCancel: () => alert("Transaction annulée."),
+    onError: () => alert("Erreur lors de la transaction Pi.")
   });
 }
 
-// ==========================================
-// 4. GESTION DES DUELS & INVITATIONS
-// ==========================================
+// =========================================================
+// 4. DUELS LIBRES (MISE 0.25 PI, EXPIRATION 72H, CHAT)
+// =========================================================
 function creerDefi() {
   const club = document.getElementById('in-equipe').value.trim();
   const date = document.getElementById('in-date').value;
@@ -123,49 +175,85 @@ function creerDefi() {
   const mise = parseFloat(document.getElementById('in-mise').value);
 
   if (!club) {
-    alert("Veuillez entrer le nom de votre club !");
+    alert("Veuillez saisir le nom de votre club.");
     return;
   }
 
-  const finaliserCreation = () => {
-    const nouveauDefi = {
+  executerPaiementPi(mise, `Invitation Duel Libre (${club})`, () => {
+    const nouveau = {
       id: Date.now(),
       club: club,
       date: date || "Aujourd'hui",
       heure: heure || "Immédiat",
-      mise: mise
+      mise: mise,
+      creeLe: Date.now()
     };
-
-    defis.unshift(nouveauDefi);
-    localStorage.setItem('pfc_defis', JSON.stringify(defis));
+    defis.unshift(nouveau);
+    sauvegarderDefis();
     afficherDefis();
-
     document.getElementById('in-equipe').value = "";
-    alert("✅ Votre invitation de duel a été publiée !");
-  };
+    alert("✅ Invitation publiée ! Elle restera active pendant 72 heures.");
+  });
+}
 
-  executerPaiementPi(mise, `Inscription Duel : ${club}`, finaliserCreation);
+function verifierExpirations72h() {
+  const maintenant = Date.now();
+  const actifs = [];
+  let modifie = false;
+
+  defis.forEach(d => {
+    if (maintenant - (d.creeLe || maintenant) >= DUREE_72H) {
+      defisExpires.unshift(d);
+      modifie = true;
+    } else {
+      actifs.push(d);
+    }
+  });
+
+  if (modifie) {
+    defis = actifs;
+    sauvegarderDefis();
+    afficherDefis();
+    afficherExpires();
+  }
+}
+
+function relancerDefiExpire(id) {
+  const idx = defisExpires.findIndex(d => d.id === id);
+  if (idx === -1) return;
+  const defi = defisExpires.splice(idx, 1)[0];
+  defi.creeLe = Date.now();
+  defi.id = Date.now();
+  defis.unshift(defi);
+  sauvegarderDefis();
+  afficherDefis();
+  afficherExpires();
+  alert(`🔄 L'invitation de ${defi.club} a été relancée pour 72h !`);
+}
+
+function sauvegarderDefis() {
+  localStorage.setItem('pfc_defis', JSON.stringify(defis));
+  localStorage.setItem('pfc_expires', JSON.stringify(defisExpires));
 }
 
 function afficherDefis() {
-  const conteneur = document.getElementById('liste-defis');
-  if (!conteneur) return;
-
+  const box = document.getElementById('liste-defis');
+  if (!box) return;
   if (defis.length === 0) {
-    conteneur.innerHTML = `<p style="font-size:12px;color:#94a3b8">Aucune invitation ouverte pour le moment.</p>`;
+    box.innerHTML = `<p style="font-size:12px;color:#94a3b8">Aucune invitation ouverte actuellement.</p>`;
     return;
   }
-
-  conteneur.innerHTML = defis.map(d => {
+  box.innerHTML = defis.map(d => {
+    const heuresRestantes = Math.max(1, Math.round((DUREE_72H - (Date.now() - (d.creeLe || Date.now()))) / 3600000));
     const badge = d.mise === 0
       ? `<span class="badge-free">Amical (Gratuit)</span>`
-      : `<span class="badge-pi" style="background:#f59e0b;color:#000;padding:2px 6px;border-radius:4px;font-size:10px;font-weight:800">Mise : ${d.mise} Pi</span>`;
-
+      : `<span style="background:#f59e0b;color:#000;padding:2px 6px;border-radius:4px;font-size:10px;font-weight:800">Mise 0.25 Pi (Gain 80%)</span>`;
     return `
-      <div class="card" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding:10px">
+      <div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:10px;margin-bottom:8px">
         <div>
-          <div style="font-weight:800;font-size:14px">🛡️ ${d.club}</div>
-          <div style="font-size:11px;color:#94a3b8">📅 ${d.date} à ${d.heure} • ${badge}</div>
+          <div style="font-weight:800;font-size:13px">🛡️ ${d.club} (11)</div>
+          <div style="font-size:11px;color:#94a3b8">📅 ${d.date} • ${d.heure} • Expire dans ${heuresRestantes}h</div>
+          <div style="margin-top:4px">${badge}</div>
         </div>
         <button type="button" class="btn-pi" onclick="accepterDefi(${d.id})">Défier</button>
       </div>
@@ -173,122 +261,22 @@ function afficherDefis() {
   }).join('');
 }
 
-function accepterDefi(id) {
-  const defi = defis.find(d => d.id === id);
-  if (!defi) return;
-
-  const lancer = () => {
-    defis = defis.filter(d => d.id !== id);
-    localStorage.setItem('pfc_defis', JSON.stringify(defis));
-    afficherDefis();
-
-    if (defi.heure !== "Immédiat" && defi.date !== "Aujourd'hui") {
-      matchsProgrammes.push(defi);
-      localStorage.setItem('pfc_prog', JSON.stringify(matchsProgrammes));
-      afficherProgrammes();
-      alert(`⏱️ Match programmé contre ${defi.club} le ${defi.date} à ${defi.heure} !`);
-    } else {
-      startMatch(defi.mise > 0 ? `DUEL ${defi.mise} PI` : 'MATCH AMICAL', defi.club, defi.mise);
-    }
-  };
-
-  executerPaiementPi(defi.mise, `Rejoindre Duel contre ${defi.club}`, lancer);
-}
-
-function afficherProgrammes() {
-  const box = document.getElementById('box-programmes');
-  const liste = document.getElementById('liste-programmes');
+function afficherExpires() {
+  const box = document.getElementById('box-expires');
+  const liste = document.getElementById('liste-expires');
   if (!box || !liste) return;
-
-  if (matchsProgrammes.length === 0) {
+  if (defisExpires.length === 0) {
     box.classList.add('hidden');
     return;
   }
-
   box.classList.remove('hidden');
-  liste.innerHTML = matchsProgrammes.map(m => `
-    <div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:8px;margin-bottom:6px;border-left:3px solid #fbbf24">
-      <div style="font-size:12px"><strong>Vs ${m.club}</strong> (${m.date} - ${m.heure})</div>
-      <button type="button" class="btn-pi" style="font-size:11px;padding:4px 8px" onclick="startMatch('DUEL PROGRAMMÉ', '${m.club}', ${m.mise})">Jouer</button>
+  liste.innerHTML = defisExpires.map(d => `
+    <div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:8px;margin-bottom:6px;border-left:3px solid #f87171">
+      <div style="font-size:12px"><strong>${d.club}</strong> (Expirée après 72h)</div>
+      <button type="button" class="btn-tool" onclick="relancerDefiExpire(${d.id})">🔄 Relancer</button>
     </div>
   `).join('');
 }
 
-function verifierAlarmes() {
-  if (matchsProgrammes.length > 0) {
-    const banner = document.getElementById('alarm-banner');
-    const txt = document.getElementById('alarm-text');
-    if (banner && txt) {
-      txt.textContent = `Votre match contre ${matchsProgrammes[0].club} est prêt !`;
-      banner.classList.remove('hidden');
-    }
-  }
-}
-
-function declencherMatchProgramme() {
-  if (matchsProgrammes.length === 0) return;
-  const match = matchsProgrammes.shift();
-  localStorage.setItem('pfc_prog', JSON.stringify(matchsProgrammes));
-  afficherProgrammes();
-  document.getElementById('alarm-banner').classList.add('hidden');
-  startMatch('DUEL OFFICIEL', match.club, match.mise);
-}
-
-// ==========================================
-// 5. TOURNOI COUPE 8 & BOUTIQUE DU CLUB
-// ==========================================
-function rejoindreCoupe() {
-  if (inscritCoupe) {
-    alert("Vous êtes déjà inscrit à cette Coupe Express !");
-    return;
-  }
-
-  executerPaiementPi(1, "Inscription Coupe Express 8", () => {
-    inscritCoupe = true;
-    coupeInscrits++;
-    document.getElementById('coupe-count').textContent = `${coupeInscrits} / 8 inscrits`;
-    const btn = document.getElementById('btn-coupe');
-    btn.textContent = "✅ Inscrit (En attente du dernier joueur)";
-    btn.style.background = "#059669";
-
-    document.getElementById('coupe-arbre').innerHTML = `
-      <div style="color:#e2e8f0;line-height:1.6">
-        <div>🔹 Quart 1 : <strong>Mon Club</strong> vs FC Bamako</div>
-        <div>🔹 Quart 2 : Lions Pi vs Abidjan Stars</div>
-        <div>🔹 Quart 3 : Dakar United vs Cotonou FC</div>
-        <div>🔹 Quart 4 : Kinshasa City vs <em>(1 place libre...)</em></div>
-      </div>
-    `;
-  });
-}
-
-function acheterPack(nomPack, prix, bonusNote) {
-  executerPaiementPi(prix, `Achat ${nomPack}`, () => {
-    clubNote = Math.min(99, clubNote + bonusNote);
-    localStorage.setItem('pfc_note', clubNote);
-    majInterfaceClub();
-    alert(`🎉 Félicitations ! ${nomPack} activé. La note de votre club est maintenant de ${clubNote}/100 !`);
-  });
-}
-
-function majInterfaceClub() {
-  const el = document.getElementById('club-note');
-  if (!el) return;
-  let rang = "Académie";
-  if (clubNote >= 85) rang = "Élite Mondiale";
-  else if (clubNote >= 75) rang = "Division Pro";
-  el.textContent = `${rang} (${clubNote}/100)`;
-}
-
-// ==========================================
-// 6. MOTEUR DE JEU (CANVAS & JOYSTICK)
-// ==========================================
-let matchEnCours = false;
-let matchInterval = null;
-let animFrame = null;
-let tempsRestant = 60;
-let scoreA = 0;
-let scoreB = 0;
-let sprint = false;
-let miseActuelle = 0;
-
+function accepterDefi(id) {
+  const defi = defis.find(d => d.id === id);
