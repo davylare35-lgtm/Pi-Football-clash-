@@ -43,7 +43,7 @@
     <button type="button" class="btn-pi" id="btn-login" onclick="connecterPi()">Connexion Pi</button>
   </header>
 
-  <!-- BARRE DE NAVIGATION PRINCIPALE (CONSERVÉE) -->
+  <!-- BARRE DE NAVIGATION PRINCIPALE -->
   <nav>
     <button type="button" id="tab-duels" class="active" onclick="showTab('duels')">Duels</button>
     <button type="button" id="tab-terrain" onclick="showTab('terrain')">Match Live</button>
@@ -57,7 +57,7 @@
   </div>
 
   <!-- ========================================================= -->
-  <!-- SECTION 1 : ACCUEIL & DUELS LIBRES (ARCHITECTURE CONSERVÉE) -->
+  <!-- SECTION 1 : ACCUEIL & DUELS LIBRES                        -->
   <!-- ========================================================= -->
   <div id="sec-duels" class="section">
     <div id="alarm-banner" class="alarm-box hidden">
@@ -194,7 +194,7 @@
   </div>
 
   <!-- ========================================================= -->
-  <!-- SECTION 3 : COUPE EXPRESS 8 ÉQUIPES (CONSERVÉE)           -->
+  <!-- SECTION 3 : COUPE EXPRESS 8 ÉQUIPES                       -->
   <!-- ========================================================= -->
   <div id="sec-tournoi" class="section hidden">
     <div class="card">
@@ -208,28 +208,3 @@
 
     <div class="card">
       <h2>📋 Tableau des Quarts</h2>
-      <div id="coupe-arbre" style="font-size:12px;color:#94a3b8">En attente des 8 participants (encore 2 places)...</div>
-        </div>
-<!-- CONNEXION FIREBASE - PROJET AFFRONTEMENT DE FOOTBALL -->
-<script type="module">
-  import { initializeApp } from "https://gstatic.com";
-  import { getFirestore, collection, addDoc, getDocs, onSnapshot, query, orderBy } from "https://gstatic.com";
-
-  const firebaseConfig = {
-    apiKey: "AIzaSyBZNWKvI_gBJg_nYeRBgTmVCYkYeeAFW8Y",
-    authDomain: "football-clash-37e08.firebaseapp.com",
-    projectId: "football-clash-37e08",
-    storageBucket: "football-clash-37e08.firebasestorage.app",
-    messagingSenderId: "862171975621",
-    appId: "1:862171975621:web:5b51009b6f10509ebd45ac"
-  };
-
-  // Initialisation de Firebase et de la base de données Firestore
-  const app = initializeApp(firebaseConfig);
-  const db = getFirestore(app);
-
-  // Rendre la base de données accessible à votre jeu
-  window.db = db;
-  window.firestoreTools = { collection, addDoc, getDocs, onSnapshot, query, orderBy };
-  console.log("✅ Connecté à Firebase avec succès !");
-</script>
