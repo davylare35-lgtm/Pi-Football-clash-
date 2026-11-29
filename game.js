@@ -16,8 +16,8 @@ let tenueB = { principal: '#0284c7', secondaire: '#ffffff' };
 // Duels libres avec gestion d'expiration 72h (259200000 ms)
 const DUREE_72H = 72 * 3600 * 1000;
 let defis = JSON.parse(localStorage.getItem('pfc_defis')) || [
-  { id: 101, club: "Lions de Dakar", date: "Aujourd'hui", heure: "20:00", mise: 0, creeLe: Date.now() },
-  { id: 102, club: "FC Lomé Stars", date: "Aujourd'hui", heure: "21:30", mise: 0.25, creeLe: Date.now() }
+  { id: "init_1", club: "Lions de Dakar", date: "Aujourd'hui", heure: "20:00", mise: 0, creeLe: Date.now() },
+  { id: "init_2", club: "FC Lomé Stars", date: "Aujourd'hui", heure: "21:30", mise: 0.25, creeLe: Date.now() }
 ];
 let defisExpires = JSON.parse(localStorage.getItem('pfc_expires')) || [];
 let matchsProgrammes = JSON.parse(localStorage.getItem('pfc_prog')) || [];
@@ -37,14 +37,27 @@ const sallesPays = {
   "France": { inscrits: 5, equipes: ["Paris Pi FC", "Lyon Stars", "Marseille United", "Lille AC", "Bordeaux FC"] }
 };
 
+// Variables du moteur de match 11 vs 11
+let matchEnCours = false;
+let tempsRestant = 120;
+let timerInterval = null;
+let animFrameId = null;
+let scoreA = 0;
+let scoreB = 0;
+let equipeA = [];
+let equipeB = [];
+let ballon = { x: 180, y: 240, vx: 0, vy: 0, porteur: null };
+let joyInput = { dx: 0, dy: 0, actif: false };
+
 document.addEventListener("DOMContentLoaded", () => {
   if (window.Pi) {
     try {
-      window.Pi.init({ version: "2.0", sandbox: true }); // Passez à false en production
+      window.Pi.init({ version: "2.0", sandbox: true });
     } catch (e) {
       console.warn("SDK Pi en attente :", e);
     }
   }
+
   verifierExpirations72h();
   majInterfaceClub();
   afficherDefis();
@@ -54,8 +67,61 @@ document.addEventListener("DOMContentLoaded", () => {
   initJoystick();
   initEquipes11v11();
   dessinerStadeUltraRealiste();
+
+  // Connexion en temps réel avec Firebase Firestore
+  setTimeout(connecterEcouteursFirebase, 800);
   setInterval(verifierExpirations72h, 30000);
 });
+
+// =========================================================
+// 1B. SYNCHRONISATION TEMPS RÉEL FIREBASE FIRESTORE
+// =========================================================
+function connecterEcouteursFirebase() {
+  if (!window.db || !window.firestoreTools) {
+    console.warn("Firebase non détecté, fonctionnement en mode local.");
+    return;
+  }
+
+  const { collection, onSnapshot, query, orderBy } = window.firestoreTools;
+
+  // Écoute en direct des défis ouverts
+  try {
+    const qDefis = query(collection(window.db, "defis"), orderBy("creeLe", "desc"));
+    onSnapshot(qDefis, (snapshot) => {
+      const defisFirebase = [];
+      snapshot.forEach((docSnap) => {
+        defisFirebase.push({ id: docSnap.id, ...docSnap.data() });
+      });
+      if (defisFirebase.length > 0) {
+        defis = defisFirebase;
+        verifierExpirations72h();
+        afficherDefis();
+      }
+    });
+  } catch (err) {
+    console.error("Erreur écoute défis Firebase :", err);
+  }
+
+  // Écoute en direct du Chat des Duels Libres
+  try {
+    const qChat = query(collection(window.db, "chat_duels"), orderBy("timestamp", "asc"));
+    onSnapshot(qChat, (snapshot) => {
+      const chatBox = document.getElementById('chat-duel-messages');
+      if (!chatBox) return;
+      chatBox.innerHTML = `<div class="chat-msg"><em>Bienvenue dans le salon mondial des duels libres.</em></div>`;
+      snapshot.forEach((docSnap) => {
+        const msg = docSnap.data();
+        const div = document.createElement('div');
+        div.className = 'chat-msg';
+        div.innerHTML = `<strong style="color:#fbbf24">${msg.auteur} :</strong> ${msg.texte}`;
+        chatBox.appendChild(div);
+      });
+      chatBox.scrollTop = chatBox.scrollHeight;
+    });
+  } catch (err) {
+    console.error("Erreur écoute chat Firebase :", err);
+  }
+}
 
 // =========================================================
 // 2. MENU 3 BARRES, BOUTON RETOUR & NAVIGATION
@@ -95,7 +161,6 @@ function showTab(tabName, depuisRetour = false) {
   }
   vueActuelle = tabName;
 
-  // Gestion du bouton Retour
   const btnRetour = document.getElementById('btn-retour');
   if (btnRetour) {
     if (historiqueVues.length > 1 && tabName !== 'duels') {
@@ -131,11 +196,14 @@ function connecterPi() {
   window.Pi.authenticate(['username', 'payments'], (p) => console.log("Paiement incomplet:", p))
     .then(auth => {
       piUser = auth.user;
-      document.getElementById('user-status').textContent = "✅ Connecté : @" + piUser.username;
+      const statusEl = document.getElementById('user-status');
+      if (statusEl) statusEl.textContent = "✅ Connecté : @" + piUser.username;
       const btn = document.getElementById('btn-login');
-      btn.textContent = "@" + piUser.username;
-      btn.style.background = "#059669";
-      btn.style.color = "#fff";
+      if (btn) {
+        btn.textContent = "@" + piUser.username;
+        btn.style.background = "#059669";
+        btn.style.color = "#fff";
+      }
     })
     .catch(() => alert("Connexion Pi annulée."));
 }
@@ -166,33 +234,54 @@ function executerPaiementPi(montant, memo, onSuccess) {
 }
 
 // =========================================================
-// 4. DUELS LIBRES (MISE 0.25 PI, EXPIRATION 72H, CHAT)
+// 4. DUELS LIBRES (MISE 0.25 PI, EXPIRATION 72H, CHAT FIREBASE)
 // =========================================================
 function creerDefi() {
-  const club = document.getElementById('in-equipe').value.trim();
-  const date = document.getElementById('in-date').value;
-  const heure = document.getElementById('in-heure').value;
-  const mise = parseFloat(document.getElementById('in-mise').value);
+  const inEquipe = document.getElementById('in-equipe');
+  const inDate = document.getElementById('in-date');
+  const inHeure = document.getElementById('in-heure');
+  const inMise = document.getElementById('in-mise');
+
+  const club = inEquipe ? inEquipe.value.trim() : "";
+  const date = inDate ? inDate.value : "";
+  const heure = inHeure ? inHeure.value : "";
+  const mise = inMise ? parseFloat(inMise.value) : 0;
 
   if (!club) {
     alert("Veuillez saisir le nom de votre club.");
     return;
   }
 
-  executerPaiementPi(mise, `Invitation Duel Libre (${club})`, () => {
+  executerPaiementPi(mise, `Invitation Duel Libre (${club})`, async () => {
     const nouveau = {
-      id: Date.now(),
       club: club,
       date: date || "Aujourd'hui",
       heure: heure || "Immédiat",
       mise: mise,
-      creeLe: Date.now()
+      creeLe: Date.now(),
+      createur: piUser ? piUser.username : "Invité"
     };
-    defis.unshift(nouveau);
-    sauvegarderDefis();
-    afficherDefis();
-    document.getElementById('in-equipe').value = "";
-    alert("✅ Invitation publiée ! Elle restera active pendant 72 heures.");
+
+    if (window.db && window.firestoreTools) {
+      try {
+        const { collection, addDoc } = window.firestoreTools;
+        await addDoc(collection(window.db, "defis"), nouveau);
+      } catch (e) {
+        console.error("Erreur enregistrement Firebase:", e);
+        nouveau.id = "local_" + Date.now();
+        defis.unshift(nouveau);
+        sauvegarderDefis();
+        afficherDefis();
+      }
+    } else {
+      nouveau.id = "local_" + Date.now();
+      defis.unshift(nouveau);
+      sauvegarderDefis();
+      afficherDefis();
+    }
+
+                     if (inEquipe) inEquipe.value = "";
+    alert("✅ Invitation publiée en direct ! Elle restera active pendant 72 heures.");
   });
 }
 
@@ -203,7 +292,9 @@ function verifierExpirations72h() {
 
   defis.forEach(d => {
     if (maintenant - (d.creeLe || maintenant) >= DUREE_72H) {
-      defisExpires.unshift(d);
+      if (!defisExpires.some(exp => exp.id === d.id)) {
+        defisExpires.unshift(d);
+      }
       modifie = true;
     } else {
       actifs.push(d);
@@ -219,11 +310,11 @@ function verifierExpirations72h() {
 }
 
 function relancerDefiExpire(id) {
-  const idx = defisExpires.findIndex(d => d.id === id);
+  const idx = defisExpires.findIndex(d => String(d.id) === String(id));
   if (idx === -1) return;
   const defi = defisExpires.splice(idx, 1)[0];
   defi.creeLe = Date.now();
-  defi.id = Date.now();
+  defi.id = "local_" + Date.now();
   defis.unshift(defi);
   sauvegarderDefis();
   afficherDefis();
@@ -255,7 +346,7 @@ function afficherDefis() {
           <div style="font-size:11px;color:#94a3b8">📅 ${d.date} • ${d.heure} • Expire dans ${heuresRestantes}h</div>
           <div style="margin-top:4px">${badge}</div>
         </div>
-        <button type="button" class="btn-pi" onclick="accepterDefi(${d.id})">Défier</button>
+        <button type="button" class="btn-pi" onclick="accepterDefi('${d.id}')">Défier</button>
       </div>
     `;
   }).join('');
@@ -273,10 +364,441 @@ function afficherExpires() {
   liste.innerHTML = defisExpires.map(d => `
     <div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:8px;margin-bottom:6px;border-left:3px solid #f87171">
       <div style="font-size:12px"><strong>${d.club}</strong> (Expirée après 72h)</div>
-      <button type="button" class="btn-tool" onclick="relancerDefiExpire(${d.id})">🔄 Relancer</button>
+      <button type="button" class="btn-tool" onclick="relancerDefiExpire('${d.id}')">🔄 Relancer</button>
     </div>
   `).join('');
 }
 
 function accepterDefi(id) {
-  const defi = defis.find(d => d.id === id);
+  const defi = defis.find(d => String(d.id) === String(id));
+  if (!defi) return;
+
+  executerPaiementPi(defi.mise, `Défi contre ${defi.club}`, () => {
+    if (defi.heure === "Immédiat" || !defi.date || defi.date === "Aujourd'hui") {
+      demarrerMatchLive(defi.club, defi.mise > 0 ? "DUEL PI" : "AMICAL");
+    } else {
+      matchsProgrammes.push(defi);
+      localStorage.setItem('pfc_prog', JSON.stringify(matchsProgrammes));
+      afficherProgrammes();
+      alert(`📅 Match programmé contre ${defi.club} le ${defi.date} à ${defi.heure} !`);
+    }
+  });
+}
+
+function afficherProgrammes() {
+  const box = document.getElementById('box-programmes');
+  const liste = document.getElementById('liste-programmes');
+  if (!box || !liste) return;
+  if (matchsProgrammes.length === 0) {
+    box.classList.add('hidden');
+    return;
+  }
+  box.classList.remove('hidden');
+  liste.innerHTML = matchsProgrammes.map((m, idx) => `
+    <div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:8px;margin-bottom:6px;border-left:3px solid #fbbf24">
+      <div style="font-size:12px"><strong>vs ${m.club}</strong> • ${m.date} à ${m.heure}</div>
+      <button type="button" class="btn-pi" onclick="lancerMatchProgrammeIndex(${idx})">Jouer</button>
+    </div>
+  `).join('');
+}
+
+function lancerMatchProgrammeIndex(idx) {
+  const m = matchsProgrammes[idx];
+  if (!m) return;
+  demarrerMatchLive(m.club, m.mise > 0 ? "DUEL PI" : "PROGRAMMÉ");
+}
+
+function declencherMatchProgramme() {
+  const alarm = document.getElementById('alarm-banner');
+  if (alarm) alarm.classList.add('hidden');
+  demarrerMatchLive("Adversaire Officiel", "DUEL LIVE");
+}
+
+// =========================================================
+// 5. CHAT DUEL LIBRE (CONNECTÉ À FIREBASE)
+// =========================================================
+async function envoyerChatDuel() {
+  const input = document.getElementById('in-chat-duel');
+  if (!input) return;
+  const texte = input.value.trim();
+  if (!texte) return;
+
+  const auteur = piUser ? "@" + piUser.username : "Joueur Invité";
+  input.value = "";
+
+  if (window.db && window.firestoreTools) {
+    try {
+      const { collection, addDoc } = window.firestoreTools;
+      await addDoc(collection(window.db, "chat_duels"), {
+        auteur: auteur,
+        texte: texte,
+        timestamp: Date.now()
+      });
+      return;
+    } catch (e) {
+      console.error("Erreur envoi message Firebase:", e);
+    }
+  }
+
+  const chatBox = document.getElementById('chat-duel-messages');
+  if (chatBox) {
+    const div = document.createElement('div');
+    div.className = 'chat-msg';
+    div.innerHTML = `<strong style="color:#fbbf24">${auteur} :</strong> ${texte}`;
+    chatBox.appendChild(div);
+    chatBox.scrollTop = chatBox.scrollHeight;
+  }
+    }
+// =========================================================
+// 6. ENTRAÎNEMENT SOLO & MOTEUR MATCH 11 VS 11
+// =========================================================
+function lancerEntrainementSolo() {
+  const drawer = document.getElementById('side-drawer');
+  if (drawer) drawer.classList.add('hidden');
+  demarrerMatchLive("IA Club (11)", "SOLO IA");
+}
+
+function demarrerMatchLive(nomAdversaire, modeBadge) {
+  showTab('terrain');
+  const elTeamB = document.getElementById('team-b-name');
+  const elBadge = document.getElementById('mode-badge');
+  if (elTeamB) elTeamB.textContent = nomAdversaire;
+  if (elBadge) elBadge.textContent = modeBadge;
+
+  scoreA = 0;
+  scoreB = 0;
+  tempsRestant = 120;
+  majScoreboard();
+  initEquipes11v11();
+  matchEnCours = true;
+
+  if (timerInterval) clearInterval(timerInterval);
+  timerInterval = setInterval(() => {
+    if (!matchEnCours) return;
+    tempsRestant--;
+    const min = String(Math.floor(tempsRestant / 60)).padStart(2, '0');
+    const sec = String(tempsRestant % 60).padStart(2, '0');
+    const chronoEl = document.getElementById('chrono');
+    if (chronoEl) chronoEl.textContent = `${min}:${sec}`;
+
+    if (tempsRestant <= 0) {
+      terminerMatch();
+    }
+  }, 1000);
+
+  if (animFrameId) cancelAnimationFrame(animFrameId);
+  boucleJeu();
+}
+
+function terminerMatch() {
+  matchEnCours = false;
+  clearInterval(timerInterval);
+  const vainqueur = scoreA > scoreB ? "Votre Club" : (scoreB > scoreA ? "Adversaire" : "Match Nul");
+  alert(`⏱️ FIN DU MATCH !\nScore : ${scoreA} - ${scoreB}\nRésultat : ${vainqueur}`);
+
+  if (scoreA > scoreB) {
+    clubEndurance = Math.min(90, clubEndurance + 2);
+    localStorage.setItem('pfc_endurance', clubEndurance);
+    majInterfaceClub();
+  }
+}
+
+function initEquipes11v11() {
+  const posA = [
+    { x: 180, y: 455, role: 'GK' },
+    { x: 60, y: 390 }, { x: 140, y: 395 }, { x: 220, y: 395 }, { x: 300, y: 390 },
+    { x: 90, y: 320 }, { x: 180, y: 330 }, { x: 270, y: 320 },
+    { x: 70, y: 260 }, { x: 180, y: 255, actif: true }, { x: 290, y: 260 }
+  ];
+  const posB = [
+    { x: 180, y: 25, role: 'GK' },
+    { x: 60, y: 90 }, { x: 140, y: 85 }, { x: 220, y: 85 }, { x: 300, y: 90 },
+    { x: 90, y: 160 }, { x: 180, y: 150 }, { x: 270, y: 160 },
+    { x: 70, y: 215 }, { x: 180, y: 220 }, { x: 290, y: 215 }
+  ];
+
+  equipeA = posA.map((p, i) => ({ ...p, baseX: p.x, baseY: p.y, num: i + 1 }));
+  equipeB = posB.map((p, i) => ({ ...p, baseX: p.x, baseY: p.y, num: i + 1 }));
+  ballon = { x: 180, y: 240, vx: 0, vy: 0, porteur: equipeA };
+}
+
+function boucleJeu() {
+  if (!matchEnCours) return;
+  mettreAJourPhysique();
+  dessinerStadeUltraRealiste();
+  animFrameId = requestAnimationFrame(boucleJeu);
+}
+
+function mettreAJourPhysique() {
+  const vitesseJoueur = 2.2 * (clubEndurance / 70);
+  const joueurActif = equipeA.find(j => j.actif) || equipeA;
+
+  if (joyInput.actif) {
+    joueurActif.x = Math.max(15, Math.min(345, joueurActif.x + joyInput.dx * vitesseJoueur));
+    joueurActif.y = Math.max(15, Math.min(465, joueurActif.y + joyInput.dy * vitesseJoueur));
+  }
+
+  equipeA.forEach(j => {
+    if (j.actif) return;
+    if (j.role === 'GK') {
+      j.x += (Math.max(135, Math.min(225, ballon.x)) - j.x) * 0.08;
+    } else {
+      const cibleY = j.baseY + (ballon.y - 240) * 0.35;
+      const cibleX = j.baseX + (ballon.x - 180) * 0.25;
+      j.x += (cibleX - j.x) * 0.03;
+      j.y += (cibleY - j.y) * 0.03;
+    }
+  });
+
+  equipeB.forEach(j => {
+    if (j.role === 'GK') {
+      j.x += (Math.max(135, Math.min(225, ballon.x)) - j.x) * 0.08;
+    } else {
+      const distBallon = Math.hypot(ballon.x - j.x, ballon.y - j.y);
+      if (distBallon < 95) {
+        j.x += ((ballon.x - j.x) / distBallon) * 1.4;
+        j.y += ((ballon.y - j.y) / distBallon) * 1.4;
+      } else {
+        j.x += (j.baseX - j.x) * 0.03;
+        j.y += (j.baseY - j.y) * 0.03;
+      }
+    }
+  });
+
+  if (ballon.porteur) {
+    ballon.x = ballon.porteur.x;
+    ballon.y = ballon.porteur.y - (equipeA.includes(ballon.porteur) ? 8 : -8);
+
+    if (equipeB.includes(ballon.porteur)) {
+      ballon.porteur.y += 1.5;
+      if (ballon.porteur.y > 370 || Math.random() < 0.015) {
+        ballon.vx = (180 - ballon.x) * 0.04;
+        ballon.vy = 6.5;
+        ballon.porteur = null;
+      }
+    }
+  } else {
+    ballon.x += ballon.vx;
+    ballon.y += ballon.vy;
+    ballon.vx *= 0.96;
+    ballon.vy *= 0.96;
+
+    if (ballon.x < 12 || ballon.x > 348) ballon.vx *= -0.8;
+
+    if (ballon.y <= 12 && ballon.x > 130 && ballon.x < 230) {
+      scoreA++;
+      signalerBut("⚽ BUUUUT POUR VOTRE CLUB !");
+      return;
+    }
+    if (ballon.y >= 468 && ballon.x > 130 && ballon.x < 230) {
+      scoreB++;
+      signalerBut("⚽ But de l'adversaire !");
+      return;
+    }
+    if (ballon.y < 12 || ballon.y > 468) ballon.vy *= -0.8;
+  }
+
+  [...equipeA, ...equipeB].forEach(j => {
+    if (j === ballon.porteur) return;
+    if (Math.hypot(ballon.x - j.x, ballon.y - j.y) < 11) {
+      ballon.porteur = j;
+      ballon.vx = 0;
+      ballon.vy = 0;
+      if (equipeA.includes(j)) {
+        equipeA.forEach(p => p.actif = false);
+        j.actif = true;
+      }
+    }
+  });
+}
+
+function actionPasse() {
+  if (!matchEnCours) return;
+  const porteur = equipeA.find(j => j.actif) || equipeA;
+  if (ballon.porteur !== porteur) return;
+
+  let cible = equipeA.find(j => j !== porteur && j.y < porteur.y) || equipeA;
+  const angle = Math.atan2(cible.y - porteur.y, cible.x - porteur.x);
+  ballon.porteur = null;
+  ballon.vx = Math.cos(angle) * 7.5;
+  ballon.vy = Math.sin(angle) * 7.5;
+}
+
+function actionTir() {
+  if (!matchEnCours) return;
+  const porteur = equipeA.find(j => j.actif) || equipeA;
+  if (ballon.porteur !== porteur) return;
+
+  const cibleX = 150 + Math.random() * 60;
+  const angle = Math.atan2(10 - porteur.y, cibleX - porteur.x);
+  ballon.porteur = null;
+  ballon.vx = Math.cos(angle) * 10.5;
+  ballon.vy = Math.sin(angle) * 10.5;
+}
+
+function signalerBut(texte) {
+  majScoreboard();
+  const banner = document.getElementById('goal-msg');
+  const comm = document.getElementById('commentaire');
+  if (comm) comm.textContent = texte;
+  if (banner) {
+    banner.textContent = texte;
+    banner.classList.remove('hidden');
+    setTimeout(() => banner.classList.add('hidden'), 2000);
+  }
+  initEquipes11v11();
+}
+
+function majScoreboard() {
+  const sA = document.getElementById('score-a');
+  const sB = document.getElementById('score-b');
+  if (sA) sA.textContent = scoreA;
+  if (sB) sB.textContent = scoreB;
+}
+
+function dessinerStadeUltraRealiste() {
+  const canvas = document.getElementById('stade');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width;
+  const h = canvas.height;
+
+  for (let i = 0; i < 12; i++) {
+    ctx.fillStyle = i % 2 === 0 ? '#15803d' : '#166534';
+    ctx.fillRect(0, i * (h / 12), w, h / 12);
+  }
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(12, 12, w - 24, h - 24);
+  ctx.beginPath();
+  ctx.moveTo(12, h / 2);
+  ctx.lineTo(w - 12, h / 2);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(w / 2, h / 2, 42, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeRect(95, 12, 170, 65);
+  ctx.strokeRect(95, h - 77, 170, 65);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(130, 4, 100, 8);
+  ctx.fillRect(130, h - 12, 100, 8);
+
+  equipeA.forEach(j => {
+    ctx.beginPath();
+    ctx.arc(j.x, j.y, 8, 0, Math.PI * 2);
+    ctx.fillStyle = j.role === 'GK' ? '#10b981' : tenueA.principal;
+    ctx.fill();
+    ctx.lineWidth = j.actif ? 2.5 : 1.5;
+    ctx.strokeStyle = j.actif ? '#fde047' : '#ffffff';
+    ctx.stroke();
+  });
+
+  equipeB.forEach(j => {
+    ctx.beginPath();
+    ctx.arc(j.x, j.y, 8, 0, Math.PI * 2);
+    ctx.fillStyle = j.role === 'GK' ? '#a855f7' : tenueB.principal;
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+  });
+
+  ctx.beginPath();
+  ctx.arc(ballon.x, ballon.y, 5, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+}
+
+// =========================================================
+// 7. JOYSTICK TACTILE & PLEIN ÉCRAN
+// =========================================================
+function initJoystick() {
+  const zone = document.getElementById('joy-zone');
+  const knob = document.getElementById('joy-knob');
+  if (!zone || !knob) return;
+
+  const gererMouvement = (clientX, clientY) => {
+    const rect = zone.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+    let dx = clientX - centerX;
+    let dy = clientY - centerY;
+    const dist = Math.hypot(dx, dy);
+    const maxDist = 32;
+
+    if (dist > maxDist) {
+      dx = (dx / dist) * maxDist;
+      dy = (dy / dist) * maxDist;
+    }
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    joyInput = { dx: dx / maxDist, dy: dy / maxDist, actif: true };
+  };
+
+  zone.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    gererMouvement(e.touches.clientX, e.touches.clientY);
+  }, { passive: false });
+
+  zone.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    gererMouvement(e.touches.clientX, e.touches.clientY);
+  }, { passive: false });
+
+  const resetJoy = () => {
+    knob.style.transform = `translate(0px, 0px)`;
+    joyInput = { dx: 0, dy: 0, actif: false };
+  };
+
+  zone.addEventListener('touchend', resetJoy);
+  zone.addEventListener('mousedown', (e) => gererMouvement(e.clientX, e.clientY));
+  window.addEventListener('mousemove', (e) => { if (joyInput.actif) gererMouvement(e.clientX, e.clientY); });
+  window.addEventListener('mouseup', resetJoy);
+}
+
+function togglePleinEcran() {
+  const container = document.getElementById('game-container');
+  const btnExit = document.getElementById('btn-exit-fs');
+  if (!container) return;
+
+  container.classList.toggle('fullscreen-mode');
+  if (btnExit) btnExit.classList.toggle('hidden');
+}
+
+// =========================================================
+// 8. TOURNOIS, COUPE DU MONDE, TENUES & MON CLUB
+// =========================================================
+// 8. TOURNOIS, COUPE DU MONDE, TENUES & MON CLUB
+// =========================================================
+function majInterfaceClub() {
+  const elEnd = document.getElementById('club-endurance');
+  const elRang = document.getElementById('club-rang');
+  if (elEnd) elEnd.textContent = clubEndurance + "/100";
+  if (elRang) elRang.textContent = clubRang;
+}
+
+function changerSallePays() {
+  const select = document.getElementById('select-pays-mondial');
+  const liste = document.getElementById('liste-equipes-pays');
+  if (!select || !liste) return;
+
+  const salle = sallesPays[select.value];
+  if (!salle) return;
+  liste.innerHTML = salle.equipes.map(eq => `<div style="padding:4px 0;font-size:12px">🛡️ ${eq}</div>`).join('');
+}
+
+function choisirTenue(couleurA, couleurB) {
+  tenueA.principal = couleurA;
+  tenueB.principal = couleurB;
+  const dotA = document.getElementById('dot-team-a');
+  const dotB = document.getElementById('dot-team-b');
+  if (dotA) dotA.style.background = couleurA;
+  if (dotB) dotB.style.background = couleurB;
+  dessinerStadeUltraRealiste();
+  alert("👕 Tenues mises à jour !");
+    }
