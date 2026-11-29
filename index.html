@@ -207,4 +207,115 @@
     </div>
 
     <div class="card">
-      <h2>📋 Tableau des Quarts</h2>
+      
+      <h2>🏆 Tableau des quarts</h2>
+      <div class="card">
+        <p style="font-size:12px;color:#cbd5e1">Tournoi à 8 équipes en élimination directe (Mise 0.50 Pi • Vainqueur 80%).</p>
+        <div id="liste-coupe-8" style="margin:8px 0;font-size:12px">
+          <div>1. FC Lomé vs 2. Abidjan Stars</div>
+          <div>3. Dakar Lions vs 4. Douala Lions</div>
+        </div>
+        <button type="button" class="btn-main" onclick="demarrerMatchLive('Finaliste Coupe 8', 'COUPE 8')">Rejoindre la Coupe 8</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- SECTION 4 : MON CLUB & ENDURANCE                          -->
+  <!-- ========================================================= -->
+  <div id="sec-equipe" class="section hidden">
+    <div class="card">
+      <h2>🛡️ Gestion de Mon Club</h2>
+      <p style="font-size:12px;margin:6px 0">Rang actuel : <strong id="club-rang" style="color:#fbbf24">Académie</strong></p>
+      <p style="font-size:12px;margin:6px 0">Endurance de l'effectif : <strong id="club-endurance" style="color:#34d399">60/100</strong></p>
+      <button type="button" class="btn-main" onclick="lancerEntrainementSolo()">Entraîner l'équipe (+2 Endurance)</button>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- SECTION 5 : COUPE DU MONDE (SALLES 8 / PAYS)              -->
+  <!-- ========================================================= -->
+  <div id="sec-mondial" class="section hidden">
+    <div class="card">
+      <h2>🌍 Coupe du Monde par Pays</h2>
+      <label for="select-pays-mondial">Choisissez votre salle nationale</label>
+      <select id="select-pays-mondial" onchange="changerSallePays()">
+        <option value="Togo">🇹🇬 Togo (6/8)</option>
+        <option value="Côte d'Ivoire">🇨🇮 Côte d'Ivoire (5/8)</option>
+        <option value="Sénégal">🇸🇳 Sénégal (7/8)</option>
+        <option value="Cameroun">🇨🇲 Cameroun (4/8)</option>
+        <option value="Bénin">🇧🇯 Bénin (6/8)</option>
+        <option value="France">🇫🇷 France (5/8)</option>
+      </select>
+      <div id="liste-equipes-pays" style="margin:10px 0"></div>
+      <button type="button" class="btn-main" onclick="demarrerMatchLive('Sélection Nationale', 'MONDIAL')">Jouer les qualifications</button>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- SECTION 6 : VESTIAIRE & CHOIX DES TENUES                  -->
+  <!-- ========================================================= -->
+  <div id="sec-vestiaire" class="section hidden">
+    <div class="card">
+      <h2>👕 Vestiaire & Maillots</h2>
+      <p style="font-size:12px;color:#cbd5e1;margin-bottom:10px">Sélectionnez les couleurs de votre équipe et de l'adversaire :</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn-pi" onclick="choisirTenue('#f59e0b', '#0284c7')">Or vs Bleu</button>
+        <button type="button" class="btn-pi" onclick="choisirTenue('#ef4444', '#ffffff')">Rouge vs Blanc</button>
+        <button type="button" class="btn-pi" onclick="choisirTenue('#10b981', '#1e293b')">Vert vs Noir</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- SECTION 7 : PALMARÈS & RÈGLES                             -->
+  <!-- ========================================================= -->
+  <div id="sec-palmares" class="section hidden">
+    <div class="card">
+      <h2>🏆 Palmarès & Badges</h2>
+      <p style="font-size:12px">🎖️ Badge Actif : <strong>Recrue Pi</strong></p>
+      <p style="font-size:12px;color:#94a3b8;margin-top:6px">Gagnez des duels officiels pour débloquer les badges Capitaine, Légende et Champion Mondial.</p>
+    </div>
+  </div>
+
+  <div id="sec-regles" class="section hidden">
+    <div class="card">
+      <h2>📜 Règles & Répartition des Pi</h2>
+      <p style="font-size:12px;line-height:1.5">• Matchs 11 vs 11 de 2 minutes.<br>• Duels officiels : 80 % de la cagnotte reversée au vainqueur, 20 % pour l'entretien de la plateforme.<br>• Invitations valables 72 heures.</p>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- CONNEXION FIREBASE - PROJET AFFRONTEMENT DE FOOTBALL      -->
+  <!-- ========================================================= -->
+  <script type="module">
+    import { initializeApp } from "https://gstatic.com";
+    import { getFirestore, collection, addDoc, getDocs, onSnapshot, query, orderBy } from "https://gstatic.com";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBZNWKvI_gBJg_nYeRBgTmVCYkYeeAFW8Y",
+      authDomain: "://firebaseapp.com",
+      projectId: "football-clash-37e08",
+      storageBucket: "football-clash-37e08.firebasestorage.app",
+      messagingSenderId: "862171975621",
+      appId: "1:862171975621:web:5b51009b6f10509ebd45ac"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    window.db = db;
+    window.firestoreTools = { collection, addDoc, getDocs, onSnapshot, query, orderBy };
+    console.log("✅ Connecté à Firebase avec succès !");
+  </script>
+
+  <!-- CHARGEMENT DU MOTEUR DE JEU -->
+  <script src="game.js?v=3"></script>
+</body>
+</html>
+
+
+        
+
+
+
