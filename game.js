@@ -663,11 +663,13 @@ function dessinerStadeUltraRealiste() {
   const w = canvas.width;
   const h = canvas.height;
 
+  // Pelouse rayée haute définition
   for (let i = 0; i < 12; i++) {
     ctx.fillStyle = i % 2 === 0 ? '#15803d' : '#166534';
     ctx.fillRect(0, i * (h / 12), w, h / 12);
   }
 
+  // Lignes blanches du terrain
   ctx.strokeStyle = 'rgba(255,255,255,0.85)';
   ctx.lineWidth = 2;
   ctx.strokeRect(12, 12, w - 24, h - 24);
@@ -676,47 +678,45 @@ function dessinerStadeUltraRealiste() {
   ctx.lineTo(w - 12, h / 2);
   ctx.stroke();
 
+  // Rond central
   ctx.beginPath();
   ctx.arc(w / 2, h / 2, 42, 0, Math.PI * 2);
   ctx.stroke();
 
+  // Surfaces de réparation et filets de buts
   ctx.strokeRect(95, 12, 170, 65);
   ctx.strokeRect(95, h - 77, 170, 65);
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(130, 4, 100, 8);
-  ctx.fillRect(130, h - 12, 100, 8);
+  ctx.fillStyle = 'rgba(255,255,255,0.3)';
+  ctx.fillRect(130, 3, 100, 9);
+  ctx.fillRect(130, h - 12, 100, 9);
+  ctx.strokeStyle = '#ffffff';
+  ctx.strokeRect(130, 3, 100, 9);
+  ctx.strokeRect(130, h - 12, 100, 9);
 
-  equipeA.forEach(j => {
-    ctx.beginPath();
-    ctx.arc(j.x, j.y, 8, 0, Math.PI * 2);
-    ctx.fillStyle = j.role === 'GK' ? '#10b981' : tenueA.principal;
-    ctx.fill();
-    ctx.lineWidth = j.actif ? 2.5 : 1.5;
-    ctx.strokeStyle = j.actif ? '#fde047' : '#ffffff';
-    ctx.stroke();
-  });
+  // Arbitre central en noir
+  dessinerJoueurHumain(ctx, { x: 80, y: 240, pas: 0, peau: '#e0ac69' }, '#111827', '#111827', false);
 
-  equipeB.forEach(j => {
-    ctx.beginPath();
-    ctx.arc(j.x, j.y, 8, 0, Math.PI * 2);
-    ctx.fillStyle = j.role === 'GK' ? '#a855f7' : tenueB.principal;
-    ctx.fill();
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = '#ffffff';
-    ctx.stroke();
-  });
+  // Joueurs Équipe A & B avec apparence humaine
+  equipeA.forEach(j => dessinerJoueurHumain(ctx, j, tenueA.principal, tenueA.secondaire, j.actif));
+  equipeB.forEach(j => dessinerJoueurHumain(ctx, j, tenueB.principal, tenueB.secondaire, false));
+
+  // Ballon avec ombre
+  ctx.beginPath();
+  ctx.arc(ballon.x + 1, ballon.y + 2, 4.5, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(0,0,0,0.4)';
+  ctx.fill();
 
   ctx.beginPath();
-  ctx.arc(ballon.x, ballon.y, 5, 0, Math.PI * 2);
+  ctx.arc(ballon.x, ballon.y, 4.5, 0, Math.PI * 2);
   ctx.fillStyle = '#ffffff';
   ctx.fill();
   ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = 1.2;
   ctx.stroke();
 }
 
 // =========================================================
-// 7. JOYSTICK TACTILE & PLEIN ÉCRAN
+// 7. JOYSTICK TACTILE & PLEIN ÉCRAN (CORRIGÉ MOBILE)
 // =========================================================
 function initJoystick() {
   const zone = document.getElementById('joy-zone');
@@ -742,12 +742,16 @@ function initJoystick() {
 
   zone.addEventListener('touchstart', (e) => {
     e.preventDefault();
-    gererMouvement(e.touches.clientX, e.touches.clientY);
+    if (e.touches && e.touches) {
+      gererMouvement(e.touches.clientX, e.touches.clientY);
+    }
   }, { passive: false });
 
   zone.addEventListener('touchmove', (e) => {
     e.preventDefault();
-    gererMouvement(e.touches.clientX, e.touches.clientY);
+    if (e.touches && e.touches) {
+      gererMouvement(e.touches.clientX, e.touches.clientY);
+    }
   }, { passive: false });
 
   const resetJoy = () => {
@@ -766,12 +770,25 @@ function togglePleinEcran() {
   const btnExit = document.getElementById('btn-exit-fs');
   if (!container) return;
 
-  container.classList.toggle('fullscreen-mode');
-  if (btnExit) btnExit.classList.toggle('hidden');
+  const estPleinEcran = container.classList.toggle('fullscreen-mode');
+  if (estPleinEcran) {
+    container.style.position = 'fixed';
+    container.style.top = '0';
+    container.style.left = '0';
+    container.style.width = '100vw';
+    container.style.height = '100vh';
+    container.style.zIndex = '9999';
+    container.style.background = '#020617';
+    container.style.display = 'flex';
+    container.style.flexDirection = 'column';
+    container.style.justifyContent = 'space-between';
+    if (btnExit) btnExit.classList.remove('hidden');
+  } else {
+    container.style = '';
+    if (btnExit) btnExit.classList.add('hidden');
+  }
 }
 
-// =========================================================
-// 8. TOURNOIS, COUPE DU MONDE, TENUES & MON CLUB
 // =========================================================
 // 8. TOURNOIS, COUPE DU MONDE, TENUES & MON CLUB
 // =========================================================
