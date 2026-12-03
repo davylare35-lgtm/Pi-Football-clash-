@@ -235,10 +235,6 @@ function executerPaiementPi(montant, memo, onSuccess) {
     onError: () => alert("Erreur lors de la transaction Pi.")
   });
 }
-
-// =========================================================
-// 4. DUELS LIBRES & STATUT PUBLIC "INVITATION REÇUE"
-// =========================================================
 function creerDefi() {
   const inEquipe = document.getElementById('in-equipe');
   const club = inEquipe ? inEquipe.value.trim() : "";
@@ -273,14 +269,161 @@ function creerDefi() {
         afficherDefis();
       }
     } else {
-    box.classList.remove('hidden');
-    liste.innerHTML = matchsProgrammes.map((m, idx) => `
-      <div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:8px;margin-bottom:6px;border-left:3px solid #fbbf24">
-        <div style="font-size:12px"><strong>vs ${m.club}</strong> • ${m.date} à ${m.heure}</div>
-        <button type="button" class="btn-pi" onclick="lancerMatchProgrammeIndex(${idx})">Jouer</button>
-      </div>
-    `).join('');
+      nouveau.id = "local_" + Date.now();
+      defis.unshift(nouveau);
+      sauvegarderDefis();
+      afficherDefis();
+    }
+
+    if (inEquipe) inEquipe.value = "";
+    alert("✅ Invitation publiée en direct ! Elle restera active pendant 72 heures.");
+  });
+}
+
+function verifierExpirations72h() {
+  const maintenant = Date.now();
+  const actifs = [];
+  let modifie = false;
+
+  defis.forEach(d => {
+    if (d.statut !== "recue" && maintenant - (d.creeLe || maintenant) >= DUREE_72H) {
+      if (!defisExpires.some(exp => exp.id === d.id)) defisExpires.unshift(d);
+      modifie = true;
+    } else {
+      actifs.push(d);
+    }
+  });
+
+  if (modifie) {
+    defis = actifs;
+    sauvegarderDefis();
+    afficherDefis();
+    afficherExpires();
   }
+}
+
+function relancerDefiExpire(id) {
+  const idx = defisExpires.findIndex(d => String(d.id) === String(id));
+  if (idx === -1) return;
+  const defi = defisExpires.splice(idx, 1)[0];
+  defi.creeLe = Date.now();
+  defi.statut = "ouverte";
+  defis.unshift(defi);
+  sauvegarderDefis();
+  afficherDefis();
+  afficherExpires();
+  alert(`🔄 L'invitation de ${defi.club} a été relancée pour 72h !`);
+}
+
+function sauvegarderDefis() {
+  localStorage.setItem('pfc_defis', JSON.stringify(defis));
+  localStorage.setItem('pfc_expires', JSON.stringify(defisExpires));
+}
+
+function afficherDefis() {
+  const box = document.getElementById('liste-defis');
+  if (!box) return;
+  if (defis.length === 0) {
+    box.innerHTML = `<p style="font-size:12px;color:#94a3b8">Aucune invitation ouverte actuellement.</p>`;
+    return;
+  }
+  box.innerHTML = defis.map(d => {
+    const estRecue = d.statut === "recue";
+    const heuresRestantes = Math.max(1, Math.round((DUREE_72H - (Date.now() - (d.creeLe || Date.now()))) / 3600000));
+    const badge = estRecue
+      ? `<span style="background:#10b981;color:#fff;padding:2px 6px;border-radius:4px;font-size:10px;font-weight:800">✅ INVITATION REÇUE • MATCH CONFIRMÉ</span>`
+      : (d.mise === 0
+        ? `<span class="badge-free">Amical (Gratuit)</span>`
+        : `<span style="background:#f59e0b;color:#000;padding:2px 6px;border-radius:4px;font-size:10px;font-weight:800">Mise 0.25 Pi (Gain 80%)</span>`);
+
+    const titreMatch = estRecue
+      ? `⚔️ ${d.club} <span style="color:#fbbf24">VS</span> ${d.adversaire}`
+      : `🛡️ ${d.club} (11)`;
+
+    const boutonAction = estRecue
+      ? `<button type="button" class="btn-pi" style="background:#10b981;color:#fff" onclick="demarrerMatchLive('${d.club}', 'DUEL CONFIRMÉ')">Entrer</button>`
+      : `<button type="button" class="btn-pi" onclick="accepterDefi('${d.id}')">Défier</button>`;
+
+    return `
+      <div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:10px;margin-bottom:8px;${estRecue ? 'border:1px solid #10b981' : ''}">
+        <div>
+          <div style="font-weight:800;font-size:13px">${titreMatch}</div>
+          <div style="font-size:11px;color:#94a3b8">📅 ${d.date} • ${d.heure} ${estRecue ? '• Duel validé publiquement' : '• Expire dans ' + heuresRestantes + 'h'}</div>
+          <div style="margin-top:4px">${badge}</div>
+        </div>
+        ${boutonAction}
+      </div>
+    `;
+  }).join('');
+}
+
+function afficherExpires() {
+  const box = document.getElementById('box-expires');
+  const liste = document.getElementById('liste-expires');
+  if (!box || !liste) return;
+  if (defisExpires.length === 0) {
+    box.classList.add('hidden');
+    return;
+  }
+  box.classList.remove('hidden');
+  liste.innerHTML = defisExpires.map(d => `
+    <div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:8px;margin-bottom:6px;border-left:3px solid #f87171">
+      <div style="font-size:12px"><strong>${d.club}</strong> (Expirée après 72h)</div>
+      <button type="button" class="btn-tool" onclick="relancerDefiExpire('${d.id}')">🔄 Relancer</button>
+    </div>
+  `).join('');
+}
+
+function accepterDefi(id) {
+  const defi = defis.find(d => String(d.id) === String(id));
+  if (!defi) return;
+
+  const monClub = prompt("Entrez le nom de votre club pour accepter ce défi :", piUser ? "@" + piUser.username : "Mon Club FC");
+  if (!monClub || !monClub.trim()) return;
+
+  executerPaiementPi(defi.mise, `Défi contre ${defi.club}`, async () => {
+    defi.statut = "recue";
+    defi.adversaire = monClub.trim();
+
+    if (window.db && window.firestoreTools && !String(defi.id).startsWith("init_") && !String(defi.id).startsWith("local_")) {
+      try {
+        const { doc, updateDoc } = window.firestoreTools;
+        await updateDoc(doc(window.db, "defis", defi.id), {
+          statut: "recue",
+          adversaire: defi.adversaire
+        });
+      } catch (e) {}
+    }
+
+    sauvegarderDefis();
+    afficherDefis();
+
+    if (defi.heure === "Immédiat" || !defi.date || defi.date === "Aujourd'hui") {
+      demarrerMatchLive(defi.club, defi.mise > 0 ? "DUEL PI" : "AMICAL");
+    } else {
+      matchsProgrammes.push(defi);
+      localStorage.setItem('pfc_prog', JSON.stringify(matchsProgrammes));
+      afficherProgrammes();
+      alert(`✅ Invitation reçue ! Le match ${defi.club} VS ${defi.adversaire} est affiché publiquement.`);
+    }
+  });
+}
+
+function afficherProgrammes() {
+  const box = document.getElementById('box-programmes');
+  const liste = document.getElementById('liste-programmes');
+  if (!box || !liste) return;
+  if (matchsProgrammes.length === 0) {
+    box.classList.add('hidden');
+    return;
+  }
+  box.classList.remove('hidden');
+  liste.innerHTML = matchsProgrammes.map((m, idx) => `
+    <div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:8px;margin-bottom:6px;border-left:3px solid #fbbf24">
+      <div style="font-size:12px"><strong>vs ${m.club}</strong> • ${m.date} à ${m.heure}</div>
+      <button type="button" class="btn-pi" onclick="lancerMatchProgrammeIndex(${idx})">Jouer</button>
+    </div>
+  `).join('');
 }
 
 function lancerMatchProgrammeIndex(idx) {
@@ -292,8 +435,12 @@ function declencherMatchProgramme() {
   const alarm = document.getElementById('alarm-banner');
   if (alarm) alarm.classList.add('hidden');
   demarrerMatchLive("Adversaire Officiel", "DUEL LIVE");
-}
+               }
+// =========================================================
+// 4. DUELS LIBRES & STATUT PUBLIC "INVITATION REÇUE"
+// =========================================================
 
+      
 // =========================================================
 // 5. CHAT DUEL LIBRE (CONNECTÉ À FIREBASE)
 // =========================================================
@@ -828,11 +975,6 @@ function togglePleinEcran() {
 // =========================================================
 // 8. INSCRIPTIONS TOURNOIS (COUPE 8 & MONDIAL), TENUES & CLUB
 // =========================================================
-function ouvrirInscriptionTournoi(nomTournoi) {
-  tournoiSelectionne = nomTournoi;
-  const modal = document.getElementById('modal-inscription');
-  const titre = document.getElementById('modal-tournoi-titre');
-  const inCap = document.getElementById('in-capitaine-tournoi');
   function ouvrirInscriptionTournoi(nomTournoi) {
   tournoiSelectionne = nomTournoi;
   const modal = document.getElementById('modal-inscription');
