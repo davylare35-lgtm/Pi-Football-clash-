@@ -202,21 +202,33 @@
 
     <div class="card">
       
-      <h2>🏆 Tableau des quarts</h2>
+      <h2>🏆 Coupe 8 Express</h2>
       <div class="card">
         <p style="font-size:12px;color:#cbd5e1">Tournoi à 8 équipes en élimination directe (Mise 0.50 Pi • Vainqueur 80%).</p>
         <div id="liste-coupe-8" style="margin:8px 0;font-size:12px">
-          <div>1. FC Lomé vs 2. Abidjan Stars</div>
-          <div>3. Dakar Lions vs 4. Douala Lions</div>
+          <div>1. FC Lomé • 2. Abidjan Stars • 3. Dakar Lions • 4. Douala Lions • 5. Cotonou FC • 6. Paris Pi FC</div>
         </div>
-        <button type="button" class="btn-main" onclick="demarrerMatchLive('Finaliste Coupe 8', 'COUPE 8')">Rejoindre la Coupe 8</button>
+        <button type="button" class="btn-main" onclick="ouvrirInscriptionTournoi('Coupe 8 Express')">Rejoindre la salle (6/8)</button>
       </div>
     </div>
   </div>
 
-  <!-- ========================================================= -->
-  <!-- SECTION 4 : MON CLUB & ENDURANCE                          -->
-  <!-- ========================================================= -->
+  <!-- FENÊTRE MODALE D'INSCRIPTION AUX TOURNOIS (COUPE 8 & MONDIAL) -->
+  <div id="modal-inscription" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px">
+    <div class="card" style="width:100%;max-width:360px;border:2px solid #fbbf24">
+      <h3 id="modal-tournoi-titre" style="color:#fbbf24;margin-bottom:8px">🏆 Inscription au Tournoi</h3>
+      <label for="in-club-tournoi">Nom officiel de votre club</label>
+      <input id="in-club-tournoi" type="text" placeholder="Ex: Éperviers Pi FC" />
+      <label for="in-capitaine-tournoi">Pseudo Pi du Capitaine</label>
+      <input id="in-capitaine-tournoi" type="text" placeholder="Ex: @DavyPi" />
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <button type="button" class="btn-tool" style="flex:1" onclick="fermerInscriptionTournoi()">Annuler</button>
+        <button type="button" class="btn-main" style="flex:2;margin-top:0" onclick="validerInscriptionTournoi()">Valider l'inscription</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 4 : MON CLUB & ENDURANCE -->
   <div id="sec-equipe" class="section hidden">
     <div class="card">
       <h2>🛡️ Gestion de Mon Club</h2>
@@ -226,9 +238,7 @@
     </div>
   </div>
 
-  <!-- ========================================================= -->
-  <!-- SECTION 5 : COUPE DU MONDE (SALLES 8 / PAYS)              -->
-  <!-- ========================================================= -->
+  <!-- SECTION 5 : COUPE DU MONDE (SALLES 8 / PAYS) -->
   <div id="sec-mondial" class="section hidden">
     <div class="card">
       <h2>🌍 Coupe du Monde par Pays</h2>
@@ -242,13 +252,11 @@
         <option value="France">🇫🇷 France (5/8)</option>
       </select>
       <div id="liste-equipes-pays" style="margin:10px 0"></div>
-      <button type="button" class="btn-main" onclick="demarrerMatchLive('Sélection Nationale', 'MONDIAL')">Jouer les qualifications</button>
+      <button type="button" class="btn-main" onclick="ouvrirInscriptionTournoi('Coupe du Monde')">Participer à la Coupe du Monde</button>
     </div>
   </div>
 
-  <!-- ========================================================= -->
-  <!-- SECTION 6 : VESTIAIRE & CHOIX DES TENUES                  -->
-  <!-- ========================================================= -->
+  <!-- SECTION 6 : VESTIAIRE & CHOIX DES TENUES -->
   <div id="sec-vestiaire" class="section hidden">
     <div class="card">
       <h2>👕 Vestiaire & Maillots</h2>
@@ -261,9 +269,7 @@
     </div>
   </div>
 
-  <!-- ========================================================= -->
-  <!-- SECTION 7 : PALMARÈS & RÈGLES                             -->
-  <!-- ========================================================= -->
+  <!-- SECTION 7 : PALMARÈS & RÈGLES -->
   <div id="sec-palmares" class="section hidden">
     <div class="card">
       <h2>🏆 Palmarès & Badges</h2>
@@ -279,12 +285,10 @@
     </div>
   </div>
 
-  <!-- ========================================================= -->
-  <!-- CONNEXION FIREBASE - PROJET AFFRONTEMENT DE FOOTBALL      -->
-  <!-- ========================================================= -->
+  <!-- CONNEXION FIREBASE -->
   <script type="module">
     import { initializeApp } from "https://gstatic.com";
-    import { getFirestore, collection, addDoc, getDocs, onSnapshot, query, orderBy } from "https://gstatic.com";
+    import { getFirestore, collection, addDoc, getDocs, onSnapshot, query, orderBy, doc, updateDoc } from "https://gstatic.com";
 
     const firebaseConfig = {
       apiKey: "AIzaSyBZNWKvI_gBJg_nYeRBgTmVCYkYeeAFW8Y",
@@ -299,17 +303,12 @@
     const db = getFirestore(app);
 
     window.db = db;
-    window.firestoreTools = { collection, addDoc, getDocs, onSnapshot, query, orderBy };
-    console.log("✅ Connecté à Firebase avec succès !");
+    window.firestoreTools = { collection, addDoc, getDocs, onSnapshot, query, orderBy, doc, updateDoc };
   </script>
 
-  <!-- CHARGEMENT DU MOTEUR DE JEU -->
-  <script src="game.js?v=5"></script>
+  <script src="game.js?v=8"></script>
 </body>
-</html>
-
-
-        
+    </html>
 
 
 
