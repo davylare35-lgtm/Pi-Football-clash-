@@ -656,6 +656,14 @@ function majScoreboard() {
   if (sA) sA.textContent = scoreA;
   if (sB) sB.textContent = scoreB;
 }
+// BOUGER LE JOUEUR AVEC LE JOYSTICK
+if (gameState === 'playing' && joyInput.actif) {
+  const joueur = equipeA.find(j => j.actif);
+  if (joueur) {
+    joueur.x += joyInput.dx * 4;
+    joueur.y += joyInput.dy * 4;
+  }
+}
 
 function dessinerStadeUltraRealiste() {
   const canvas = document.getElementById('stade');
@@ -663,6 +671,15 @@ function dessinerStadeUltraRealiste() {
   const ctx = canvas.getContext('2d');
   const w = canvas.width;
   const h = canvas.height;
+  if (gameState === 'playing' && joyInput.actif) {
+    const joueur = equipeA.find(j => j.actif);
+    if (joueur) {
+      joueur.x += joyInput.dx * 4;
+      joueur.y += joyInput.dy * 4;
+      joueur.x = Math.max(20, Math.min(w - 20, joueur.x));
+      joueur.y = Math.max(20, Math.min(h - 20, joueur.y));
+    }
+  }
 
   ctx.clearRect(0,0,w,h);
   dessinerPublic(ctx, w, h);
@@ -735,6 +752,7 @@ let gameState = 'idle'; // idle, walkout, lineup, kickoff, playing
 let joyInput = { dx: 0, dy: 0, actif: false };
 
 // =========================================================
+
 function initJoystick() {
   const zone = document.getElementById('joy-zone');
   const knob = document.getElementById('joy-knob');
@@ -746,7 +764,7 @@ function initJoystick() {
   };
 
   const gererMouvement = (clientX, clientY) => {
-    if (gameState !== 'playing') return;
+    if (gameState !== 'playing') return; // bloque hors match
     
     const rect = zone.getBoundingClientRect();
     const centerX = rect.left + rect.width / 2;
@@ -782,8 +800,7 @@ function initJoystick() {
   zone.addEventListener('mousedown', (e) => gererMouvement(e.clientX, e.clientY));
   window.addEventListener('mousemove', (e) => { if (joyInput.actif) gererMouvement(e.clientX, e.clientY); });
   window.addEventListener('mouseup', resetJoy);
-} 
-
+    }
 function dessinerJoueurHumain(ctx, joueur, couleurMaillot, couleurShort, estActif) {
   const {x, y} = joueur;
   const peau = joueur.peau || '#e0ac69';
