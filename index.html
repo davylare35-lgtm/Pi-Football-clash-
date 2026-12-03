@@ -8,6 +8,18 @@
   <script src="https://minepi.com"></script>
 </head>
 <body>
+    <!-- DÉTECTEUR D'ERREURS MOBILE -->
+  <div id="debug-mobile" style="display:none;background:#dc2626;color:#fff;padding:12px;font-size:13px;font-weight:bold;position:fixed;top:0;left:0;right:0;z-index:999999;word-break:break-word;"></div>
+  <script>
+    window.onerror = function(msg, url, line, col) {
+      const box = document.getElementById('debug-mobile');
+      if (box) {
+        box.style.display = 'block';
+        box.innerHTML = "❌ ERREUR TROUVÉE :<br>" + msg + "<br>📍 Fichier : " + url + "<br>🔢 Ligne : " + line;
+      }
+    };
+  </script>
+  
 
   <!-- MENU LATÉRAL (3 BARRES) -->
   <div id="side-drawer" class="drawer hidden">
