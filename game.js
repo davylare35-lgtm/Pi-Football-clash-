@@ -471,6 +471,7 @@ function demarrerMatchLive(nomAdversaire, modeBadge) {
   majScoreboard();
   initEquipes11v11();
   matchEnCours = true;
+  lancerSequencePreMatch();
 
   if (timerInterval) clearInterval(timerInterval);
   timerInterval = setInterval(() => {
@@ -663,11 +664,22 @@ function dessinerStadeUltraRealiste() {
   const w = canvas.width;
   const h = canvas.height;
 
-  // Pelouse rayée haute définition
-  for (let i = 0; i < 12; i++) {
-    ctx.fillStyle = i % 2 === 0 ? '#15803d' : '#166534';
-    ctx.fillRect(0, i * (h / 12), w, h / 12);
-  }
+  ctx.clearRect(0,0,w,h);
+  dessinerPublic(ctx, w, h);
+
+  for (let i = 0; i < 12; i++) { ctx.fillStyle = i % 2 === 0 ? '#15803d' : '#166534'; ctx.fillRect(0, i * (h / 12), w, h / 12); }
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2; ctx.strokeRect(12, 12, w - 24, h - 24);
+  ctx.beginPath(); ctx.moveTo(12, h / 2); ctx.lineTo(w - 12, h / 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(w / 2, h / 2, 42, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeRect(95, 12, 170, 65); ctx.strokeRect(95, h - 77, 170, 65);
+  ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fillRect(130, 3, 100, 9); ctx.fillRect(130, h - 12, 100, 9);
+  ctx.strokeStyle = '#ffffff'; ctx.strokeRect(130, 3, 100, 9); ctx.strokeRect(130, h - 12, 100, 9);
+  dessinerJoueurHumain(ctx, { x: 80, y: 240, peau: '#e0ac69' }, '#111827', '#111827', false);
+  equipeA.forEach(j => dessinerJoueurHumain(ctx, j, tenueA.principal, tenueA.secondaire, j.actif));
+  equipeB.forEach(j => dessinerJoueurHumain(ctx, j, tenueB.principal, tenueB.secondaire, false));
+  ctx.beginPath(); ctx.arc(ballon.x + 1, ballon.y + 2, 4.5, 0, Math.PI * 2); ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fill();
+  ctx.beginPath(); ctx.arc(ballon.x, ballon.y, 4.5, 0, Math.PI * 2); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.2; ctx.stroke();
+    }
 
   // Lignes blanches du terrain
   ctx.strokeStyle = 'rgba(255,255,255,0.85)';
@@ -724,6 +736,8 @@ function initJoystick() {
   if (!zone || !knob) return;
 
   const gererMouvement = (clientX, clientY) => {
+    if (gameState !== 'playing') return; // <- LA SEULE LIGNE QUI CHANGE
+    
     const rect = zone.getBoundingClientRect();
     const centerX = rect.left + rect.width / 2;
     const centerY = rect.top + rect.height / 2;
@@ -731,6 +745,7 @@ function initJoystick() {
     let dy = clientY - centerY;
     const dist = Math.hypot(dx, dy);
     const maxDist = 32;
+  }
 
     if (dist > maxDist) {
       dx = (dx / dist) * maxDist;
@@ -747,10 +762,17 @@ function initJoystick() {
     }
   }, { passive: false });
 
+  zone.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    if (e.touches && e.touches[0]) { // <- AJOUT DU [0]
+      gererMouvement(e.touches[0].clientX, e.touches[0].clientY); // <- AJOUT DU [0]
+    }
+  }, { passive: false });
+
   zone.addEventListener('touchmove', (e) => {
     e.preventDefault();
-    if (e.touches && e.touches) {
-      gererMouvement(e.touches.clientX, e.touches.clientY);
+    if (e.touches && e.touches[0]) { // <- AJOUT DU [0]
+      gererMouvement(e.touches[0].clientX, e.touches[0].clientY); // <- AJOUT DU [0]
     }
   }, { passive: false });
 
@@ -758,6 +780,75 @@ function initJoystick() {
     knob.style.transform = `translate(0px, 0px)`;
     joyInput = { dx: 0, dy: 0, actif: false };
   };
+  let gameState = 'idle'; // idle, walkout, lineup, kickoff, playing
+
+function dessinerJoueurHumain(ctx, joueur, couleurMaillot, couleurShort, estActif) {
+  const {x, y} = joueur;
+  const peau = joueur.peau || '#e0ac69';
+  ctx.beginPath(); ctx.ellipse(x, y+8, 6, 2, 0, 0, Math.PI*2); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fill();
+  ctx.beginPath(); ctx.arc(x, y-8, 5, 0, Math.PI*2); ctx.fillStyle = peau; ctx.fill();
+  ctx.fillStyle = couleurMaillot; ctx.fillRect(x-4, y-5, 8, 10);
+  ctx.fillStyle = couleurShort; ctx.fillRect(x-3, y+5, 6, 5);
+  ctx.fillStyle = peau; ctx.fillRect(x-3, y+10, 2, 5); ctx.fillRect(x+1, y+10, 2, 5); ctx.fillRect(x-6, y-2, 2, 7); ctx.fillRect(x+4, y-2, 2, 7);
+  if(estActif){ ctx.strokeStyle = '#00ff00'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 12, 0, Math.PI*2); ctx.stroke(); }
+}
+
+function dessinerPublic(ctx, w, h) { 
+  ctx.fillStyle = 'rgba(200,200,200,0.7)'; 
+  for(let i=0; i<300; i++){ ctx.fillRect(Math.random() * w, Math.random() * 60 + 5, 2, 2); } 
+}
+
+function dessinerTexteCentre(texte, offsetY = 0, taille=24){
+  const canvas = document.getElementById('stade'); 
+  const ctx = canvas.getContext('2d'); 
+  ctx.fillStyle = '#ffffff'; 
+  ctx.font = `bold ${taille}px Arial`; 
+  ctx.textAlign = 'center'; 
+  ctx.fillText(texte, canvas.width/2, canvas.height/2 + offsetY); 
+}
+
+function playSound(nom) { try { new Audio(`assets/audio/${nom}.mp3`).play().catch(()=>{}); } catch(e){} }
+
+function lancerSequencePreMatch() { 
+  gameState = 'walkout'; 
+  playSound('crowd'); 
+  let timer = 5; 
+  const interval = setInterval(() => { 
+    timer--; 
+    dessinerStadeUltraRealiste(); 
+    dessinerTexteCentre(`ENTREE DES EQUIPES... ${timer}s`); 
+    equipeA.forEach(j => j.y -= 3); 
+    equipeB.forEach(j => j.y += 3); 
+    if(timer <= 0) { clearInterval(interval); lancerEcranFormation(); } 
+  }, 1000); 
+}
+
+function lancerEcranFormation() { 
+  gameState = 'lineup'; 
+  const canvas = document.getElementById('stade'); 
+  const ctx = canvas.getContext('2d'); 
+  ctx.fillStyle = 'rgba(0,0,0,0.8)'; 
+  ctx.fillRect(0,0,canvas.width, canvas.height); 
+  dessinerTexteCentre("COMPOSITION : 4-3-3", -10); 
+  dessinerTexteCentre("FRANCE VS BRESIL", 20, 20); 
+  setTimeout(() => { lancerCoupEnvoi(); }, 3000); 
+}
+
+function lancerCoupEnvoi() { 
+  gameState = 'kickoff'; 
+  playSound('whistle'); 
+  const canvas = document.getElementById('stade'); 
+  ballon.x = canvas.width / 2; 
+  ballon.y = canvas.height / 2; 
+  dessinerStadeUltraRealiste(); 
+  dessinerTexteCentre("COUP D'ENVOI !", 0, 30); 
+  setTimeout(() => { gameState = 'playing'; activerPremierPasse(); }, 1500); 
+}
+
+function activerPremierPasse() { 
+  const joueurCentre = equipeA.find(j => j.actif); 
+  if(joueurCentre){ ballon.x = joueurCentre.x + 15; ballon.y = joueurCentre.y; playSound('kick'); } 
+    }
 
   zone.addEventListener('touchend', resetJoy);
   zone.addEventListener('mousedown', (e) => gererMouvement(e.clientX, e.clientY));
