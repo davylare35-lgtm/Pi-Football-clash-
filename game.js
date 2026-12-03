@@ -45,71 +45,71 @@ let animFrameId = null;
 let scoreA = 0;
 let scoreB = 0;
 let equipeA = [];
-let equipeB = [];
-let ballon = { x: 180, y: 240, vx: 0, vy: 0, porteur: null };
-let joyInput = { dx: 0, dy: 0, actif: false };
+soit  equipeB = [ ] ;
+soit  ballon = {  x : 180 , y : 240 , vx : 0 , vy : 0 , porteur : null  } ;
+let  joyInput = {  dx : 0 , dy : 0 , actif : false  } ;
 
-document.addEventListener("DOMContentLoaded", () => {
-  if (window.Pi) {
-    try {
-      window.Pi.init({ version: "2.0", sandbox: true });
-    } catch (e) {
-      console.warn("SDK Pi en attente :", e);
+document.addEventListener ( " DOMContentLoaded" , ( ) = > {
+  si  ( fenêtre . Pi )  {
+    essayer  {
+      fenêtre . Pi . init ( {  version : "2.0" , sandbox : true  } ) ;
+    }  catch  ( e )  {
+      consoler . warn ( "SDK Pi en attente :" , e ) ;
     }
   }
 
-  verifierExpirations72h();
-  majInterfaceClub();
-  afficherDefis();
-  afficherExpires();
-  afficherProgrammes();
-  changerSallePays();
-  initJoystick();
-  initEquipes11v11();
-  dessinerStadeUltraRealiste();
+  vérificateurExpirations72h ( ) ;
+  majInterfaceClub ( ) ;
+  afficherDefis ( ) ;
+  afficherExpires ( ) ;
+  afficherProgrammes ( ) ;
+  changerSallePays ( ) ;
+  initialiserJoystick ( ) ;
+  initEquipes11v11 ( ) ;
+  dessinerStadeUltraRéaliste ( ) ;
 
   // Connexion en temps réel avec Firebase Firestore
-  setTimeout(connecterEcouteursFirebase, 800);
-  setInterval(verifierExpirations72h, 30000);
-});
+  setTimeout ( connecterEcouteursFirebase , 800 ) ;
+  définirIntervalle ( vérificationExpirations72h , 30000 ) ;
+} ) ;
 
 // =========================================================
 // 1B. SYNCHRONISATION TEMPS RÉEL FIREBASE FIRESTORE
 // =========================================================
-function connecterEcouteursFirebase() {
-  if (!window.db || !window.firestoreTools) {
-    console.warn("Firebase non détecté, fonctionnement en mode local.");
-    return;
+fonction  connecterEcouteursFirebase ( )  {
+  si  ( ! window . db || ! window . firestoreTools )  {
+    consoler . warn ( "Firebase non détecté, fonctionnement en mode local." ) ;
+    retour ;
   }
 
-  const { collection, onSnapshot, query, orderBy } = window.firestoreTools;
+  const  {  collection , onSnapshot , query , orderBy  } = window . firestoreTools ;
 
   // Écoute en direct des défis ouverts
-  try {
-    const qDefis = query(collection(window.db, "defis"), orderBy("creeLe", "desc"));
-    onSnapshot(qDefis, (snapshot) => {
-      const defisFirebase = [];
-      snapshot.forEach((docSnap) => {
-        defisFirebase.push({ id: docSnap.id, ...docSnap.data() });
-      });
-      if (defisFirebase.length > 0) {
-        defis = defisFirebase;
-        verifierExpirations72h();
-        afficherDefis();
+  essayer  {
+    const  qDefis = query ( collection ( window . db , "defis" ) , orderBy ( "creeLe" , "desc" ) ) ;
+    onSnapshot ( qDefis , ( snapshot ) => {
+      const  defisFirebase = [ ] ;
+      instantané.forEach ( ( docSnap ) = > {​
+        defisFirebase.push ( { id : docSnap.id , ... docSnap.data ( ) } ) ;​​​​​  
+      } ) ;
+      si  ( defisFirebase . longueur > 0 )  {
+        defis = defisFirebase ;
+        vérificateurExpirations72h ( ) ;
+        afficherDefis ( ) ;
       }
-    });
-  } catch (err) {
-    console.error("Erreur écoute défis Firebase :", err);
+    } ) ;
+  }  catch  ( err )  {
+    consoler . error ( "Erreur écoute défis Firebase :" , err ) ;
   }
 
   // Écoute en direct du Chat des Duels Libres
-  try {
-    const qChat = query(collection(window.db, "chat_duels"), orderBy("timestamp", "asc"));
-    onSnapshot(qChat, (snapshot) => {
-      const chatBox = document.getElementById('chat-duel-messages');
-      if (!chatBox) return;
-      chatBox.innerHTML = `<div class="chat-msg"><em>Bienvenue dans le salon mondial des duels libres.</em></div>`;
-      snapshot.forEach((docSnap) => {
+  essayer  {
+    const  qChat = requête ( collection ( window . db , "chat_duels" ) , orderBy ( "timestamp" , "asc" ) ) ;
+    onSnapshot ( qChat , ( snapshot ) => {
+      const  chatBox = document . getElementById ( 'chat-duel-messages' ) ;
+      si  ( ! chatBox )  retourner ;
+      chatBox . innerHTML = `<div class="chat-msg"><em>Bienvenue dans le salon mondial des duels libres.</em></div>` ;
+      instantané.forEach ( ( docSnap ) = > {​
         const msg = docSnap.data();
         const div = document.createElement('div');
         div.className = 'chat-msg';
@@ -471,6 +471,7 @@ function demarrerMatchLive(nomAdversaire, modeBadge) {
   majScoreboard();
   initEquipes11v11();
   matchEnCours = true;
+  gameState = 'playing';
   lancerSequencePreMatch();
 
   if (timerInterval) clearInterval(timerInterval);
@@ -671,7 +672,8 @@ function dessinerStadeUltraRealiste() {
   const ctx = canvas.getContext('2d');
   const w = canvas.width;
   const h = canvas.height;
-  if (gameState === 'playing' && joyInput.actif) {
+
+  if (typeof gameState !== 'undefined' && gameState === 'playing' && joyInput.actif) {
     const joueur = equipeA.find(j => j.actif);
     if (joueur) {
       joueur.x += joyInput.dx * 4;
@@ -679,11 +681,7 @@ function dessinerStadeUltraRealiste() {
       joueur.x = Math.max(20, Math.min(w - 20, joueur.x));
       joueur.y = Math.max(20, Math.min(h - 20, joueur.y));
     }
-  }
-
-  ctx.clearRect(0,0,w,h);
-  dessinerPublic(ctx, w, h);
-
+}
   for (let i = 0; i < 12; i++) { ctx.fillStyle = i % 2 === 0 ? '#15803d' : '#166534'; ctx.fillRect(0, i * (h / 12), w, h / 12); }
   ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2; ctx.strokeRect(12, 12, w - 24, h - 24);
   ctx.beginPath(); ctx.moveTo(12, h / 2); ctx.lineTo(w - 12, h / 2); ctx.stroke();
@@ -747,11 +745,7 @@ function dessinerStadeUltraRealiste() {
 // =========================================================
 // 7. JOYSTICK TACTILE & PLEIN ÉCRAN (CORRIGÉ MOBILE)
 // =========================================================
-// VARIABLE GLOBALE - À METTRE UNE SEULE FOIS EN HAUT DU FICHIER
-let gameState = 'idle'; // idle, walkout, lineup, kickoff, playing
-let joyInput = { dx: 0, dy: 0, actif: false };
-
-// =========================================================
+let gameState = 'idle';
 
 function initJoystick() {
   const zone = document.getElementById('joy-zone');
@@ -764,8 +758,8 @@ function initJoystick() {
   };
 
   const gererMouvement = (clientX, clientY) => {
-    if (gameState !== 'playing') return; // bloque hors match
-    
+    if (gameState !== 'playing') return;
+
     const rect = zone.getBoundingClientRect();
     const centerX = rect.left + rect.width / 2;
     const centerY = rect.top + rect.height / 2;
@@ -780,7 +774,7 @@ function initJoystick() {
     }
     knob.style.transform = `translate(${dx}px, ${dy}px)`;
     joyInput = { dx: dx / maxDist, dy: dy / maxDist, actif: true };
-  }; 
+  };
 
   zone.addEventListener('touchstart', (e) => {
     e.preventDefault();
@@ -795,100 +789,27 @@ function initJoystick() {
       gererMouvement(e.touches[0].clientX, e.touches[0].clientY);
     }
   }, { passive: false });
-  
-  zone.addEventListener('touchend', resetJoy);
-  zone.addEventListener('mousedown', (e) => gererMouvement(e.clientX, e.clientY));
-  window.addEventListener('mousemove', (e) => { if (joyInput.actif) gererMouvement(e.clientX, e.clientY); });
-  window.addEventListener('mouseup', resetJoy);
-    }
-function dessinerJoueurHumain(ctx, joueur, couleurMaillot, couleurShort, estActif) {
-  const {x, y} = joueur;
-  const peau = joueur.peau || '#e0ac69';
-  ctx.beginPath(); ctx.ellipse(x, y+8, 6, 2, 0, 0, Math.PI*2); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fill();
-  ctx.beginPath(); ctx.arc(x, y-8, 5, 0, Math.PI*2); ctx.fillStyle = peau; ctx.fill();
-  ctx.fillStyle = couleurMaillot; ctx.fillRect(x-4, y-5, 8, 10);
-  ctx.fillStyle = couleurShort; ctx.fillRect(x-3, y+5, 6, 5);
-  ctx.fillStyle = peau; ctx.fillRect(x-3, y+10, 2, 5); ctx.fillRect(x+1, y+10, 2, 5); ctx.fillRect(x-6, y-2, 2, 7); ctx.fillRect(x+4, y-2, 2, 7);
-  if(estActif){ ctx.strokeStyle = '#00ff00'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 12, 0, Math.PI*2); ctx.stroke(); }
-}
-
-function dessinerPublic(ctx, w, h) { 
-  ctx.fillStyle = 'rgba(200,200,200,0.7)'; 
-  for(let i=0; i<300; i++){ ctx.fillRect(Math.random() * w, Math.random() * 60 + 5, 2, 2); } 
-}
-
-function dessinerTexteCentre(texte, offsetY = 0, taille=24){
-  const canvas = document.getElementById('stade'); 
-  const ctx = canvas.getContext('2d'); 
-  ctx.fillStyle = '#ffffff'; 
-  ctx.font = `bold ${taille}px Arial`; 
-  ctx.textAlign = 'center'; 
-  ctx.fillText(texte, canvas.width/2, canvas.height/2 + offsetY); 
-}
-
-function playSound(nom) { try { new Audio(`assets/audio/${nom}.mp3`).play().catch(()=>{}); } catch(e){} }
-
-function lancerSequencePreMatch() { 
-  gameState = 'walkout'; 
-  playSound('crowd'); 
-  let timer = 5; 
-  const interval = setInterval(() => { 
-    timer--; 
-    dessinerStadeUltraRealiste(); 
-    dessinerTexteCentre(`ENTREE DES EQUIPES... ${timer}s`); 
-    equipeA.forEach(j => j.y -= 3); 
-    equipeB.forEach(j => j.y += 3); 
-    if(timer <= 0) { clearInterval(interval); lancerEcranFormation(); } 
-  }, 1000); 
-}
-
-function lancerEcranFormation() { 
-  gameState = 'lineup'; 
-  const canvas = document.getElementById('stade'); 
-  const ctx = canvas.getContext('2d'); 
-  ctx.fillStyle = 'rgba(0,0,0,0.8)'; 
-  ctx.fillRect(0,0,canvas.width, canvas.height); 
-  dessinerTexteCentre("COMPOSITION : 4-3-3", -10); 
-  dessinerTexteCentre("FRANCE VS BRESIL", 20, 20); 
-  setTimeout(() => { lancerCoupEnvoi(); }, 3000); 
-}
-
-function lancerCoupEnvoi() { 
-  gameState = 'kickoff'; 
-  playSound('whistle'); 
-  const canvas = document.getElementById('stade'); 
-  ballon.x = canvas.width / 2; 
-  ballon.y = canvas.height / 2; 
-  dessinerStadeUltraRealiste(); 
-  dessinerTexteCentre("COUP D'ENVOI !", 0, 30); 
-  setTimeout(() => { gameState = 'playing'; activerPremierPasse(); }, 1500); 
-}
-
-function activerPremierPasse() { 
-  const joueurCentre = equipeA.find(j => j.actif); 
-  if(joueurCentre){ ballon.x = joueurCentre.x + 15; ballon.y = joueurCentre.y; playSound('kick'); } 
-    }
 
   zone.addEventListener('touchend', resetJoy);
   zone.addEventListener('mousedown', (e) => gererMouvement(e.clientX, e.clientY));
   window.addEventListener('mousemove', (e) => { if (joyInput.actif) gererMouvement(e.clientX, e.clientY); });
   window.addEventListener('mouseup', resetJoy);
-}
+    }
 
-function togglePleinEcran() {
-  const container = document.getElementById('game-container');
-  const btnExit = document.getElementById('btn-exit-fs');
-  if (!container) return;
+function togglePleinEcran 
+  const  container = document . getElementById ( 'game-container' ) ;
+  const  btnExit = document . getElementById ( 'btn-exit-fs' ) ;
+  si  ( ! conteneur )  retourner ;
 
-  const estPleinEcran = container.classList.toggle('fullscreen-mode');
-  if (estPleinEcran) {
-    container.style.position = 'fixed';
-    container.style.top = '0';
-    container.style.left = '0';
-    container.style.width = '100vw';
-    container.style.height = '100vh';
-    container.style.zIndex = '9999';
-    container.style.background = '#020617';
+  const  estPleinEcran = container . classList . toggle ( 'fullscreen-mode' ) ;
+  si  ( estPleinEcran )  {
+    conteneur . style . position = 'fixe' ;
+    conteneur . style . haut = '0' ;
+    conteneur . style . gauche = '0' ;
+    conteneur . style . largeur = '100vw' ;
+    conteneur . style . hauteur = '100vh' ;
+    conteneur . style . zIndex = '9999' ;
+    conteneur . style . arrière-plan = '#020617' ;
     container.style.display = 'flex';
     container.style.flexDirection = 'column';
     container.style.justifyContent = 'space-between';
