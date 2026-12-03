@@ -730,13 +730,23 @@ function dessinerStadeUltraRealiste() {
 // =========================================================
 // 7. JOYSTICK TACTILE & PLEIN ÉCRAN (CORRIGÉ MOBILE)
 // =========================================================
+// VARIABLE GLOBALE - À METTRE UNE SEULE FOIS EN HAUT DU FICHIER
+let gameState = 'idle'; // idle, walkout, lineup, kickoff, playing
+let joyInput = { dx: 0, dy: 0, actif: false };
+
+// =========================================================
 function initJoystick() {
   const zone = document.getElementById('joy-zone');
   const knob = document.getElementById('joy-knob');
   if (!zone || !knob) return;
 
+  const resetJoy = () => {
+    knob.style.transform = `translate(0px, 0px)`;
+    joyInput = { dx: 0, dy: 0, actif: false };
+  };
+
   const gererMouvement = (clientX, clientY) => {
-    if (gameState !== 'playing') return; // <- LA SEULE LIGNE QUI CHANGE
+    if (gameState !== 'playing') return;
     
     const rect = zone.getBoundingClientRect();
     const centerX = rect.left + rect.width / 2;
@@ -745,7 +755,6 @@ function initJoystick() {
     let dy = clientY - centerY;
     const dist = Math.hypot(dx, dy);
     const maxDist = 32;
-  }
 
     if (dist > maxDist) {
       dx = (dx / dist) * maxDist;
@@ -753,34 +762,27 @@ function initJoystick() {
     }
     knob.style.transform = `translate(${dx}px, ${dy}px)`;
     joyInput = { dx: dx / maxDist, dy: dy / maxDist, actif: true };
-  };
+  }; 
 
   zone.addEventListener('touchstart', (e) => {
     e.preventDefault();
-    if (e.touches && e.touches) {
-      gererMouvement(e.touches.clientX, e.touches.clientY);
-    }
-  }, { passive: false });
-
-  zone.addEventListener('touchstart', (e) => {
-    e.preventDefault();
-    if (e.touches && e.touches[0]) { // <- AJOUT DU [0]
-      gererMouvement(e.touches[0].clientX, e.touches[0].clientY); // <- AJOUT DU [0]
+    if (e.touches && e.touches[0]) {
+      gererMouvement(e.touches[0].clientX, e.touches[0].clientY);
     }
   }, { passive: false });
 
   zone.addEventListener('touchmove', (e) => {
     e.preventDefault();
-    if (e.touches && e.touches[0]) { // <- AJOUT DU [0]
-      gererMouvement(e.touches[0].clientX, e.touches[0].clientY); // <- AJOUT DU [0]
+    if (e.touches && e.touches[0]) {
+      gererMouvement(e.touches[0].clientX, e.touches[0].clientY);
     }
   }, { passive: false });
-
-  const resetJoy = () => {
-    knob.style.transform = `translate(0px, 0px)`;
-    joyInput = { dx: 0, dy: 0, actif: false };
-  };
-  let gameState = 'idle'; // idle, walkout, lineup, kickoff, playing
+  
+  zone.addEventListener('touchend', resetJoy);
+  zone.addEventListener('mousedown', (e) => gererMouvement(e.clientX, e.clientY));
+  window.addEventListener('mousemove', (e) => { if (joyInput.actif) gererMouvement(e.clientX, e.clientY); });
+  window.addEventListener('mouseup', resetJoy);
+} 
 
 function dessinerJoueurHumain(ctx, joueur, couleurMaillot, couleurShort, estActif) {
   const {x, y} = joueur;
