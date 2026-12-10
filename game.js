@@ -568,28 +568,6 @@ function boucleJeu() {
   animFrameId = requestAnimationFrame(boucleJeu);
 }      
 
-  // 7. MINI-CARTE RADAR EN BAS AU CENTRE
-  if (!stadeVide) {
-    const mw = 110, mh = 62;
-    const mx = (w - mw) / 2, my = h - mh - 6;
-    ctx.fillStyle = 'rgba(2,6,23,0.78)';
-    ctx.fillRect(mx, my, mw, mh);
-    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(mx, my, mw, mh);
-
-    equipeA.forEach(j => {
-      ctx.fillStyle = tenueA.principal;
-      ctx.fillRect(mx + (j.x / w) * mw - 1.5, my + (j.y / h) * mh - 1.5, 3, 3);
-    });
-    equipeB.forEach(j => {
-      ctx.fillStyle = tenueB.principal;
-      ctx.fillRect(mx + (j.x / w) * mw - 1.5, my + (j.y / h) * mh - 1.5, 3, 3);
-    });
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(mx + (ballon.x / w) * mw - 1.5, my + (ballon.y / h) * mh - 1.5, 3, 3);
-  }
-
 // =========================================================
 // 6. JOYSTICK TACTILE & PLEIN ÉCRAN PAYSAGE OBLIGATOIRE
 // =========================================================
@@ -875,78 +853,7 @@ function togglePleinEcran() {
 
   const cibleX = (ballon.x + joueurActif.x) / 2;
   const cibleY = (ballon.y + joueurActif.y) / 2;
-  cameraFocus.x += (cibleX - cameraFocus.x) * 0.12;
-  cameraFocus.y += (cibleY - cameraFocus.y) * 0.12;
-
-  const halfW = (640 / 2) / cameraZoom;
-  const halfH = (360 / 2) / cameraZoom;
-  cameraFocus.x = Math.max(halfW, Math.min(640 - halfW, cameraFocus.x));
-  cameraFocus.y = Math.max(halfH, Math.min(360 - halfH, cameraFocus.y));
-}
-
-function actionPasse() {
-  if (!matchEnCours) return;
-  gameState = 'playing';
-  const porteur = equipeA.find(j => j.actif) || equipeA[9];
-  if (ballon.porteur !== porteur) {
-    // Si le joueur n'a pas le ballon, il appelle la balle / change de joueur actif
-    let proche = equipeA[9];
-    let minD = 9999;
-    equipeA.forEach(j => {
-      if (j.role === 'GK') return;
-      const d = Math.hypot(ballon.x - j.x, ballon.y - j.y);
-      if (d < minD) { minD = d; proche = j; }
-    });
-    equipeA.forEach(p => p.actif = false);
-    proche.actif = true;
-    return;
-  }
-
-  let cible = equipeA.find(j => j !== porteur && j.x > porteur.x) || equipeA[8];
-  const angle = Math.atan2(cible.y - porteur.y, cible.x - porteur.x);
-  ballon.porteur = null;
-  ballon.vx = Math.cos(angle) * 11.5;
-  ballon.vy = Math.sin(angle) * 11.5;
-  jouerSonStade('frappe');
-  const comm = document.getElementById('commentaire');
-  if (comm) comm.textContent = "👟 Belle passe vers l'avant !";
-}
-
-function actionTacle() {
-  if (!matchEnCours) return;
-  gameState = 'playing';
-  const joueurActif = equipeA.find(j => j.actif) || equipeA[9];
-  const angle = Math.atan2(ballon.y - joueurActif.y, ballon.x - joueurActif.x);
-  joueurActif.x = Math.max(38, Math.min(602, joueurActif.x + Math.cos(angle) * 28));
-  joueurActif.y = Math.max(38, Math.min(322, joueurActif.y + Math.sin(angle) * 28));
-  joueurActif.pas += 2;
-  jouerSonStade('frappe');
-
-  if (Math.hypot(ballon.x - joueurActif.x, ballon.y - joueurActif.y) < 36) {
-    ballon.porteur = joueurActif;
-    ballon.vx = 0;
-    ballon.vy = 0;
-    const comm = document.getElementById('commentaire');
-    if (comm) comm.textContent = "🛡️ Tacle glissé réussi ! Ballon récupéré !";
-  }
-}
-
-function actionTir() {
-  if (!matchEnCours) return;
-  gameState = 'playing';
-  const porteur = equipeA.find(j => j.actif) || equipeA[9];
-  if (ballon.porteur !== porteur) return;
-
-  const cibleY = 148 + Math.random() * 64;
-  const angle = Math.atan2(cibleY - porteur.y, 610 - porteur.x);
-  ballon.porteur = null;
-  ballon.vx = Math.cos(angle) * 15;
-  ballon.vy = Math.sin(angle) * 15;
-  jouerSonStade('frappe');
-  const comm = document.getElementById('commentaire');
-  if (comm) comm.textContent = "🔥 Frappe puissante au but !";
-}
-
+  cameraFocus.x += (cibleX - cameraFocus.x) * 0.12
 function signalerBut(texte) {
   jouerSonStade('but');
   majScoreboard();
