@@ -1419,3 +1419,19 @@ function choisirTenue(maillotA, shortA, maillotB, shortB) {
   dessinerStadeUltraRealiste(false);
   alert("👕 Tenues mises à jour et appliquées sur le terrain !");
 }
+    function lancerEntrainementSolo() {
+    // 1. Ferme le menu si tu en as un
+    document.getElementById('menu')?.classList.add('hidden'); 
+    
+    // 2. Lance le match en mode Solo vs IA
+    modeJeu = 'entrainement'; // pour savoir que c'est gratuit, pas de Pi
+    equipeAdverse = 'IA'; 
+    difficulte = 'moyenne';
+    
+    // 3. Reset et démarre
+    resetMatch();
+    demarrerMatch();
+    
+    console.log("Mode Entraînement Solo 11 vs 11 lancé");
+            }
+    
