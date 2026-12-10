@@ -205,17 +205,71 @@
       </div>
 
       <div class="comment-bar" id="commentaire" style="font-size:11px;padding:4px 8px;background:#0f172a;color:#cbd5e1;text-align:center">Prêt pour le coup d'envoi !</div>
+<!-- ========================================================= -->
+  <!-- SECTION 2 : TERRAIN LIVE 11 VS 11 ULTRA-RÉALISTE           -->
+  <!-- ========================================================= -->
+  <div id="sec-terrain" class="section hidden">
+    <div class="terrain-toolbar" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+      <button type="button" class="btn-tool" onclick="naviguerVers('vestiaire')">👕 Tenues</button>
+      <span id="mode-badge" style="background:#059669;color:#fff;font-size:10px;font-weight:800;padding:3px 8px;border-radius:4px">SOLO IA</span>
+      <button type="button" class="btn-tool" id="btn-fullscreen" onclick="togglePleinEcran()">⛶ Plein Écran Horizontal</button>
+    </div>
+
+    <div id="game-container" class="game-arena" style="position:relative;background:#020617;border-radius:10px;overflow:hidden">
+      <!-- BOUTON QUITTER PLEIN ÉCRAN -->
+      <button type="button" class="hidden" id="btn-exit-fs" onclick="togglePleinEcran()" style="position:fixed;top:8px;right:8px;z-index:100005;background:#ef4444;color:#fff;border:none;border-radius:6px;padding:6px 10px;font-weight:900;font-size:11px">✕ Quitter</button>
+
+      <!-- ÉCRAN 1 : COMPOSITION TACTIQUE 4-3-3 AVEC VISAGES & DRAPEAUX -->
+      <div id="ecran-compo" class="hidden" style="position:absolute;inset:0;background:linear-gradient(180deg,#064e3b,#022c22);z-index:50;padding:10px;display:flex;flex-direction:column;justify-content:space-between">
+        <div style="text-align:center">
+          <div style="font-size:13px;font-weight:900;color:#fbbf24">📋 COMPOSITION OFFICIELLE • TACTIQUE 4-3-3</div>
+          <div id="compo-affiche" style="font-size:11px;color:#e2e8f0;margin-top:2px">🇹🇬 Mon Club (4-3-3) VS 🇧🇷 Adversaire (4-3-3)</div>
+        </div>
+        <div id="grille-433" style="flex:1;display:flex;flex-direction:column;justify-content:space-around;padding:6px 0"></div>
+        <button type="button" class="btn-main" style="margin-top:4px" onclick="passerAuStadeVide()">Entrer dans le stade ➔</button>
+      </div>
+
+      <!-- ÉCRAN 2 : STADE VIDE ÉCLAIRÉ "TOUCHEZ POUR CONTINUER" -->
+      <div id="ecran-touchez" class="hidden" onclick="lancerCinematiqueTunnel()" style="position:absolute;inset:0;background:rgba(2,6,23,0.65);z-index:45;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;text-align:center;padding:16px">
+        <div style="font-size:15px;font-weight:900;color:#fff;text-shadow:0 2px 10px #000">🏟️ STADE PI ARENA • PROJECTEURS ALLUMÉS</div>
+        <div style="margin-top:14px;padding:10px 18px;background:#fbbf24;color:#000;font-weight:900;font-size:13px;border-radius:20px;box-shadow:0 0 20px #fbbf24">👉 TOUCHEZ POUR CONTINUER</div>
+      </div>
+
+      <!-- HUD SUPÉRIEUR : SCORE + CHRONO -->
+      <div id="hud-match" style="display:flex;justify-content:space-between;align-items:center;background:rgba(15,23,42,0.9);padding:5px 10px;border-bottom:1px solid rgba(255,255,255,0.15);font-size:12px;font-weight:900">
+        <div style="display:flex;align-items:center;gap:5px">
+          <span id="dot-team-a" style="width:10px;height:10px;border-radius:50%;background:#f59e0b;display:inline-block"></span>
+          <span id="team-a-name">Mon Club</span>
+        </div>
+        <div style="background:#1e293b;padding:2px 10px;border-radius:6px;border:1px solid #fbbf24;color:#fff">
+          <span id="score-a" style="color:#fbbf24">0</span> - <span id="score-b" style="color:#38bdf8">0</span>
+          <span style="margin:0 6px;color:#64748b">|</span>
+          <span id="chrono" style="color:#34d399">02:00</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:5px">
+          <span id="team-b-name">IA Club</span>
+          <span id="dot-team-b" style="width:10px;height:10px;border-radius:50%;background:#0284c7;display:inline-block"></span>
+        </div>
+      </div>
+
+      <!-- TERRAIN 2D + MINI-CARTE + BANNIÈRE DE BUT -->
+      <div class="canvas-wrap" style="position:relative;display:flex;justify-content:center;align-items:center;background:#020617">
+        <canvas id="stade" width="640" height="360" style="width:100%;max-height:74vh;display:block"></canvas>
+        <div id="goal-msg" class="goal-banner hidden" style="position:absolute;top:40%;left:50%;transform:translate(-50%,-50%);background:rgba(16,185,129,0.95);color:#fff;padding:10px 20px;border-radius:10px;font-weight:900;font-size:16px;z-index:30">⚽ BUUUUT !</div>
+      </div>
+
+      <div class="comment-bar" id="commentaire" style="font-size:11px;padding:4px 8px;background:#0f172a;color:#cbd5e1;text-align:center">Prêt pour le coup d'envoi !</div>
 
       <!-- CONTRÔLES : JOYSTICK À GAUCHE / TACLE, PASSE, TIR À DROITE -->
-      <div id="controls-bar" style="display:flex;justify-content:space-between;align-items:center;padding:8px 14px;background:rgba(15,23,42,0.92)">
-        <div id="joy-zone" style="width:86px;height:86px;border-radius:50%;background:rgba(255,255,255,0.12);border:2px solid rgba(255,255,255,0.35);position:relative;display:flex;align-items:center;justify-content:center;touch-action:none">
-          <div id="joy-knob" style="width:36px;height:36px;border-radius:50%;background:#fbbf24;box-shadow:0 3px 10px rgba(0,0,0,0.6)"></div>
+      <div id="controls-bar" style="display:flex;justify-content:space-between;align-items:center;padding:8px 14px;background:rgba(15,23,42,0.92);z-index:60">
+        <div id="joy-zone" style="width:92px;height:92px;border-radius:50%;background:rgba(255,255,255,0.15);border:2px solid #fbbf24;position:relative;display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none">
+          <div id="joy-knob" style="width:38px;height:38px;border-radius:50%;background:#fbbf24;box-shadow:0 3px 10px rgba(0,0,0,0.8);pointer-events:none"></div>
         </div>
 
         <div style="display:flex;gap:10px;align-items:center">
-          <button type="button" onclick="actionTacle()" style="width:52px;height:52px;border-radius:50%;border:2px solid #fff;background:#ef4444;color:#fff;font-weight:900;font-size:10px">TACLE</button>
-          <button type="button" onclick="actionPasse()" style="width:56px;height:56px;border-radius:50%;border:2px solid #fff;background:#0284c7;color:#fff;font-weight:900;font-size:11px">PASSE</button>
-          <button type="button" onclick="actionTir()" style="width:62px;height:62px;border-radius:50%;border:2px solid #fff;background:#10b981;color:#fff;font-weight:900;font-size:12px">TIR</button>
+          <button type="button" ontouchstart="event.preventDefault();actionTacle()" onclick="actionTacle()" style="width:54px;height:54px;border-radius:50%;border:2px solid #fff;background:#ef4444;color:#fff;font-weight:900;font-size:10px;touch-action:manipulation">TACLE</button>
+          <button type="button" ontouchstart="event.preventDefault();actionPasse()" onclick="actionPasse()" style="width:58px;height:58px;border-radius:50%;border:2px solid #fff;background:#0284c7;color:#fff;font-weight:900;font-size:11px;touch-action:manipulation">PASSE</button>
+          <button type="button" ontouchstart="event.preventDefault();actionTir()" onclick="actionTir()" style="width:64px;height:64px;border-radius:50%;border:2px solid #fff;background:#10b981;color:#fff;font-weight:900;font-size:12px;touch-action:manipulation">TIR</button>
         </div>
       </div>
     </div>
@@ -325,6 +379,6 @@
     window.firestoreTools = { collection, addDoc, getDocs, onSnapshot, query, orderBy, doc, updateDoc };
   </script>
 
-  <script src="game.js?v=11"></script>
+  <script src="game.js?v=12"></script>
 </body>
         </html>
