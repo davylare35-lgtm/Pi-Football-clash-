@@ -149,84 +149,86 @@
   <!-- SECTION 2 : TERRAIN LIVE 11 VS 11 ULTRA-RÉALISTE           -->
   <!-- ========================================================= -->
   <div id="sec-terrain" class="section hidden">
-    <div class="scoreboard">
-      <div class="team-box">
-        <span id="dot-team-a" style="width:9px;height:9px;border-radius:50%;background:#f59e0b;display:inline-block"></span>
-        <span id="team-a-name">Mon Club (11)</span>
-        <span class="score-num" id="score-a" style="margin-left:auto">0</span>
-      </div>
-      <div style="text-align:center">
-        <span id="mode-badge" style="background:#059669;color:#fff;font-size:9px;font-weight:800;padding:2px 6px;border-radius:4px">SOLO IA</span>
-        <div id="chrono" style="font-size:12px;font-weight:800;margin-top:2px">02:00</div>
-      </div>
-      <div class="team-box" style="justify-content:flex-end">
-        <span class="score-num" id="score-b" style="color:#38bdf8;margin-right:auto">0</span>
-        <span id="team-b-name">IA Club (11)</span>
-        <span id="dot-team-b" style="width:9px;height:9px;border-radius:50%;background:#0284c7;display:inline-block"></span>
-      </div>
-    </div>
-
-    <!-- BARRE D'OUTILS TERRAIN (PLEIN ÉCRAN & MAILLOTS) -->
-    <div class="terrain-toolbar">
+    <div class="terrain-toolbar" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
       <button type="button" class="btn-tool" onclick="naviguerVers('vestiaire')">👕 Tenues</button>
-      <span style="font-size:10px;color:#cbd5e1">11 vs 11 • Arbitres & Public Live</span>
-      <button type="button" class="btn-tool" id="btn-fullscreen" onclick="togglePleinEcran()">⛶ Plein Écran</button>
+      <span id="mode-badge" style="background:#059669;color:#fff;font-size:10px;font-weight:800;padding:3px 8px;border-radius:4px">SOLO IA</span>
+      <button type="button" class="btn-tool" id="btn-fullscreen" onclick="togglePleinEcran()">⛶ Plein Écran Horizontal</button>
     </div>
 
-    <div id="game-container" class="game-arena">
-      <div class="canvas-wrap">
-        <canvas id="stade" width="360" height="480"></canvas>
-        <div id="goal-msg" class="goal-banner hidden">⚽ BUUUUT !</div>
-        <button type="button" class="btn-exit-fs hidden" id="btn-exit-fs" onclick="togglePleinEcran()">✕ Quitter Plein Écran</button>
+    <div id="game-container" class="game-arena" style="position:relative;background:#020617;border-radius:10px;overflow:hidden">
+      <!-- BOUTON QUITTER PLEIN ÉCRAN -->
+      <button type="button" class="hidden" id="btn-exit-fs" onclick="togglePleinEcran()" style="position:fixed;top:8px;right:8px;z-index:100005;background:#ef4444;color:#fff;border:none;border-radius:6px;padding:6px 10px;font-weight:900;font-size:11px">✕ Quitter</button>
+
+      <!-- ÉCRAN 1 : COMPOSITION TACTIQUE 4-3-3 AVEC VISAGES & DRAPEAUX -->
+      <div id="ecran-compo" class="hidden" style="position:absolute;inset:0;background:linear-gradient(180deg,#064e3b,#022c22);z-index:50;padding:10px;display:flex;flex-direction:column;justify-content:space-between">
+        <div style="text-align:center">
+          <div style="font-size:13px;font-weight:900;color:#fbbf24">📋 COMPOSITION OFFICIELLE • TACTIQUE 4-3-3</div>
+          <div id="compo-affiche" style="font-size:11px;color:#e2e8f0;margin-top:2px">🇹🇬 Mon Club (4-3-3) VS 🇧🇷 Adversaire (4-3-3)</div>
+        </div>
+        <div id="grille-433" style="flex:1;display:flex;flex-direction:column;justify-content:space-around;padding:6px 0"></div>
+        <button type="button" class="btn-main" style="margin-top:4px" onclick="passerAuStadeVide()">Entrer dans le stade ➔</button>
       </div>
 
-      <div class="comment-bar" id="commentaire">Contrôlez le joueur marqué • Flèche dorée = porteur du ballon !</div>
+      <!-- ÉCRAN 2 : STADE VIDE ÉCLAIRÉ "TOUCHEZ POUR CONTINUER" -->
+      <div id="ecran-touchez" class="hidden" onclick="lancerCinematiqueTunnel()" style="position:absolute;inset:0;background:rgba(2,6,23,0.65);z-index:45;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;text-align:center;padding:16px">
+        <div style="font-size:15px;font-weight:900;color:#fff;text-shadow:0 2px 10px #000">🏟️ STADE PI ARENA • PROJECTEURS ALLUMÉS</div>
+        <div style="margin-top:14px;padding:10px 18px;background:#fbbf24;color:#000;font-weight:900;font-size:13px;border-radius:20px;box-shadow:0 0 20px #fbbf24">👉 TOUCHEZ POUR CONTINUER</div>
+      </div>
 
-      <!-- COMMANDES SÉPARÉES : JOYSTICK À GAUCHE / PASSE, TACLE & TIR À DROITE -->
-      <div class="controls-split" style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:#0f172a;border-radius:10px;margin-top:6px">
-        <div class="controls-left">
-          <div class="joy-base" id="joy-zone" style="width:90px;height:90px;border-radius:50%;background:rgba(255,255,255,0.12);border:2px solid rgba(255,255,255,0.3);position:relative;display:flex;align-items:center;justify-content:center;touch-action:none">
-            <div class="joy-stick" id="joy-knob" style="width:38px;height:38px;border-radius:50%;background:#fbbf24;box-shadow:0 4px 10px rgba(0,0,0,0.5)"></div>
-          </div>
+      <!-- HUD SUPÉRIEUR : SCORE + CHRONO -->
+      <div id="hud-match" style="display:flex;justify-content:space-between;align-items:center;background:rgba(15,23,42,0.9);padding:5px 10px;border-bottom:1px solid rgba(255,255,255,0.15);font-size:12px;font-weight:900">
+        <div style="display:flex;align-items:center;gap:5px">
+          <span id="dot-team-a" style="width:10px;height:10px;border-radius:50%;background:#f59e0b;display:inline-block"></span>
+          <span id="team-a-name">Mon Club</span>
+        </div>
+        <div style="background:#1e293b;padding:2px 10px;border-radius:6px;border:1px solid #fbbf24;color:#fff">
+          <span id="score-a" style="color:#fbbf24">0</span> - <span id="score-b" style="color:#38bdf8">0</span>
+          <span style="margin:0 6px;color:#64748b">|</span>
+          <span id="chrono" style="color:#34d399">02:00</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:5px">
+          <span id="team-b-name">IA Club</span>
+          <span id="dot-team-b" style="width:10px;height:10px;border-radius:50%;background:#0284c7;display:inline-block"></span>
+        </div>
+      </div>
+
+      <!-- TERRAIN 2D + MINI-CARTE + BANNIÈRE DE BUT -->
+      <div class="canvas-wrap" style="position:relative;display:flex;justify-content:center;align-items:center;background:#020617">
+        <canvas id="stade" width="640" height="360" style="width:100%;max-height:74vh;display:block"></canvas>
+        <div id="goal-msg" class="goal-banner hidden" style="position:absolute;top:40%;left:50%;transform:translate(-50%,-50%);background:rgba(16,185,129,0.95);color:#fff;padding:10px 20px;border-radius:10px;font-weight:900;font-size:16px;z-index:30">⚽ BUUUUT !</div>
+      </div>
+
+      <div class="comment-bar" id="commentaire" style="font-size:11px;padding:4px 8px;background:#0f172a;color:#cbd5e1;text-align:center">Prêt pour le coup d'envoi !</div>
+
+      <!-- CONTRÔLES : JOYSTICK À GAUCHE / TACLE, PASSE, TIR À DROITE -->
+      <div id="controls-bar" style="display:flex;justify-content:space-between;align-items:center;padding:8px 14px;background:rgba(15,23,42,0.92)">
+        <div id="joy-zone" style="width:86px;height:86px;border-radius:50%;background:rgba(255,255,255,0.12);border:2px solid rgba(255,255,255,0.35);position:relative;display:flex;align-items:center;justify-content:center;touch-action:none">
+          <div id="joy-knob" style="width:36px;height:36px;border-radius:50%;background:#fbbf24;box-shadow:0 3px 10px rgba(0,0,0,0.6)"></div>
         </div>
 
-        <div class="controls-right" style="display:flex;gap:8px;align-items:center">
-          <button type="button" onclick="actionTacle()" style="width:54px;height:54px;border-radius:50%;border:none;background:#ef4444;color:#fff;font-weight:900;font-size:11px;box-shadow:0 4px 8px rgba(0,0,0,0.4)">TACLE</button>
-          <button type="button" onclick="actionPasse()" style="width:58px;height:58px;border-radius:50%;border:none;background:#0284c7;color:#fff;font-weight:900;font-size:11px;box-shadow:0 4px 8px rgba(0,0,0,0.4)">PASSE</button>
-          <button type="button" onclick="actionTir()" style="width:64px;height:64px;border-radius:50%;border:none;background:#10b981;color:#fff;font-weight:900;font-size:12px;box-shadow:0 4px 8px rgba(0,0,0,0.4)">TIR</button>
+        <div style="display:flex;gap:10px;align-items:center">
+          <button type="button" onclick="actionTacle()" style="width:52px;height:52px;border-radius:50%;border:2px solid #fff;background:#ef4444;color:#fff;font-weight:900;font-size:10px">TACLE</button>
+          <button type="button" onclick="actionPasse()" style="width:56px;height:56px;border-radius:50%;border:2px solid #fff;background:#0284c7;color:#fff;font-weight:900;font-size:11px">PASSE</button>
+          <button type="button" onclick="actionTir()" style="width:62px;height:62px;border-radius:50%;border:2px solid #fff;background:#10b981;color:#fff;font-weight:900;font-size:12px">TIR</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- ========================================================= -->
-  <!-- SECTION 3 : COUPE EXPRESS 8 ÉQUIPES                       -->
-  <!-- ========================================================= -->
+  <!-- SECTION 3 : COUPE 8 EXPRESS -->
   <div id="sec-tournoi" class="section hidden">
     <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-        <h2 style="margin:0">⚡ Coupe Express (8 Équipes)</h2>
-        <span id="coupe-count" class="badge-free">6 / 8 inscrits</span>
-      </div>
-      <p style="font-size:12px;color:#cbd5e1;margin-bottom:12px">Tournoi rapide. Dès la 8e équipe inscrite, les Quarts de finale démarrent automatiquement.</p>
-      <button type="button" class="btn-gold" id="btn-coupe" onclick="rejoindreCoupe()">Rejoindre Coupe Express (1 Pi)</button>
-    </div>
-
-    <div class="card">
-      
       <h2>🏆 Coupe 8 Express</h2>
-      <div class="card">
-        <p style="font-size:12px;color:#cbd5e1">Tournoi à 8 équipes en élimination directe (Mise 0.50 Pi • Vainqueur 80%).</p>
-        <div id="liste-coupe-8" style="margin:8px 0;font-size:12px">
-          <div>1. FC Lomé • 2. Abidjan Stars • 3. Dakar Lions • 4. Douala Lions • 5. Cotonou FC • 6. Paris Pi FC</div>
-        </div>
-        <button type="button" class="btn-main" onclick="ouvrirInscriptionTournoi('Coupe 8 Express')">Rejoindre la salle (6/8)</button>
+      <p style="font-size:12px;color:#cbd5e1">Tournoi à 8 équipes en élimination directe (Mise 0.50 Pi • Vainqueur 80%).</p>
+      <div id="liste-coupe-8" style="margin:8px 0;font-size:12px">
+        <div>1. FC Lomé • 2. Abidjan Stars • 3. Dakar Lions • 4. Douala Lions • 5. Cotonou FC • 6. Paris Pi FC</div>
       </div>
+      <button type="button" class="btn-main" onclick="rejoindreCoupeExpress()">Rejoindre la Coupe Express (6/8)</button>
     </div>
   </div>
 
-  <!-- FENÊTRE MODALE D'INSCRIPTION AUX TOURNOIS (COUPE 8 & MONDIAL) -->
-  <div id="modal-inscription" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px">
+  <!-- FENÊTRE MODALE D'INSCRIPTION AUX TOURNOIS -->
+  <div id="modal-inscription" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px">
     <div class="card" style="width:100%;max-width:360px;border:2px solid #fbbf24">
       <h3 id="modal-tournoi-titre" style="color:#fbbf24;margin-bottom:8px">🏆 Inscription au Tournoi</h3>
       <label for="in-club-tournoi">Nom officiel de votre club</label>
@@ -240,7 +242,7 @@
     </div>
   </div>
 
-  <!-- SECTION 4 : MON CLUB & ENDURANCE -->
+  <!-- SECTION 4 : MON CLUB -->
   <div id="sec-equipe" class="section hidden">
     <div class="card">
       <h2>🛡️ Gestion de Mon Club</h2>
@@ -250,7 +252,7 @@
     </div>
   </div>
 
-  <!-- SECTION 5 : COUPE DU MONDE (SALLES 8 / PAYS) -->
+  <!-- SECTION 5 : COUPE DU MONDE -->
   <div id="sec-mondial" class="section hidden">
     <div class="card">
       <h2>🌍 Coupe du Monde par Pays</h2>
@@ -268,15 +270,16 @@
     </div>
   </div>
 
-  <!-- SECTION 6 : VESTIAIRE & CHOIX DES TENUES -->
+  <!-- SECTION 6 : VESTIAIRE & CHANGEMENT DE TENUES -->
   <div id="sec-vestiaire" class="section hidden">
     <div class="card">
-      <h2>👕 Vestiaire & Maillots</h2>
-      <p style="font-size:12px;color:#cbd5e1;margin-bottom:10px">Sélectionnez les couleurs de votre équipe et de l'adversaire :</p>
+      <h2>👕 Vestiaire & Choix des Tenues</h2>
+      <p style="font-size:12px;color:#cbd5e1;margin-bottom:10px">Cliquez sur une tenue pour l'appliquer immédiatement sur le terrain :</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button type="button" class="btn-pi" onclick="choisirTenue('#f59e0b', '#0284c7')">Or vs Bleu</button>
-        <button type="button" class="btn-pi" onclick="choisirTenue('#ef4444', '#ffffff')">Rouge vs Blanc</button>
-        <button type="button" class="btn-pi" onclick="choisirTenue('#10b981', '#1e293b')">Vert vs Noir</button>
+        <button type="button" class="btn-pi" style="background:#f59e0b;color:#000" onclick="choisirTenue('#f59e0b', '#1e293b', '#0284c7', '#ffffff')">🟡 Or/Noir vs 🔵 Bleu</button>
+        <button type="button" class="btn-pi" style="background:#ef4444;color:#fff" onclick="choisirTenue('#ef4444', '#ffffff', '#10b981', '#000000')">🔴 Rouge/Blanc vs 🟢 Vert</button>
+        <button type="button" class="btn-pi" style="background:#10b981;color:#fff" onclick="choisirTenue('#10b981', '#facc15', '#ffffff', '#1e3a8a')">🟢 Vert/Jaune vs ⚪ Blanc</button>
+        <button type="button" class="btn-pi" style="background:#3b82f6;color:#fff" onclick="choisirTenue('#3b82f6', '#ffffff', '#f97316', '#000000')">🔵 Bleu Roi vs 🟠 Orange</button>
       </div>
     </div>
   </div>
@@ -286,14 +289,13 @@
     <div class="card">
       <h2>🏆 Palmarès & Badges</h2>
       <p style="font-size:12px">🎖️ Badge Actif : <strong>Recrue Pi</strong></p>
-      <p style="font-size:12px;color:#94a3b8;margin-top:6px">Gagnez des duels officiels pour débloquer les badges Capitaine, Légende et Champion Mondial.</p>
     </div>
   </div>
 
   <div id="sec-regles" class="section hidden">
     <div class="card">
       <h2>📜 Règles & Répartition des Pi</h2>
-      <p style="font-size:12px;line-height:1.5">• Matchs 11 vs 11 de 2 minutes.<br>• Duels officiels : 80 % de la cagnotte reversée au vainqueur, 20 % pour l'entretien de la plateforme.<br>• Invitations valables 72 heures.</p>
+      <p style="font-size:12px;line-height:1.5">• Matchs 11 vs 11 de 2 minutes.<br>• Duels officiels : 80 % de la cagnotte reversée au vainqueur, 20 % plateforme.</p>
     </div>
   </div>
 
@@ -304,7 +306,7 @@
 
     const firebaseConfig = {
       apiKey: "AIzaSyBZNWKvI_gBJg_nYeRBgTmVCYkYeeAFW8Y",
-      authDomain: "://firebaseapp.com",
+      authDomain: "firebaseapp.com",
       projectId: "football-clash-37e08",
       storageBucket: "football-clash-37e08.firebasestorage.app",
       messagingSenderId: "862171975621",
@@ -313,14 +315,10 @@
 
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
-
     window.db = db;
     window.firestoreTools = { collection, addDoc, getDocs, onSnapshot, query, orderBy, doc, updateDoc };
   </script>
 
-  <script src="game.js?v=9"></script>
+  <script src="game.js?v=10"></script>
 </body>
-    </html>
-
-
-
+        </html>
