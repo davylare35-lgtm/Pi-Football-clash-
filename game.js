@@ -4,45 +4,47 @@
 let piUser = null;
 let historiqueVues = ['duels'];
 let vueActuelle = 'duels';
-let gameState = 'idle'; // idle, walkout, playing
+let gameState = 'idle'; // idle, compo, touchez, walkout, handshake, playing
 
 let clubEndurance = parseInt(localStorage.getItem('pfc_endurance')) || 60;
 let clubRang = localStorage.getItem('pfc_rang') || "Académie";
 
-let tenueA = { principal: '#f59e0b', secondaire: '#1e293b' };
-let tenueB = { principal: '#0284c7', secondaire: '#ffffff' };
+let tenueA = JSON.parse(localStorage.getItem('pfc_tenueA')) || { principal: '#f59e0b', secondaire: '#1e293b' };
+let tenueB = JSON.parse(localStorage.getItem('pfc_tenueB')) || { principal: '#0284c7', secondaire: '#ffffff' };
 
 const DUREE_72H = 72 * 3600 * 1000;
 let defis = JSON.parse(localStorage.getItem('pfc_defis')) || [
-  { id: "init_1", club: "Lions de Dakar", adversaire: "", statut: "ouverte", date: "Aujourd'hui", heure: "20:00", mise: 0, creeLe: Date.now() },
-  { id: "init_2", club: "FC Lomé Stars", adversaire: "", statut: "ouverte", date: "Aujourd'hui", heure: "21:30", mise: 0.25, creeLe: Date.now() }
+  { id: "init_1", club: "Lions de Dakar", adversaire: "", statut: "ouverte", date: "", heure: "Immédiat", mise: 0, creeLe: Date.now() },
+  { id: "init_2", club: "FC Lomé Stars", adversaire: "", statut: "ouverte", date: "", heure: "Immédiat", mise: 0.25, creeLe: Date.now() }
 ];
 let defisExpires = JSON.parse(localStorage.getItem('pfc_expires')) || [];
 let matchsProgrammes = JSON.parse(localStorage.getItem('pfc_prog')) || [];
 let tournoiSelectionne = "";
 
 const sallesPays = {
-  "Togo": { inscrits: 6, equipes: ["FC Lomé", "Éperviers Pi", "Kara United", "Sokodé FC", "Atakpamé Stars", "Dapaong City"] },
-  "Côte d'Ivoire": { inscrits: 5, equipes: ["Abidjan Stars", "Éléphants Pi", "Bouaké FC", "Yamoussoukro AC", "San-Pédro United"] },
-  "Sénégal": { inscrits: 7, equipes: ["Dakar Lions", "Teranga Pi", "Saint-Louis FC", "Thiès United", "Ziguinchor AC", "Touba Stars", "Kaolack FC"] },
-  "Cameroun": { inscrits: 4, equipes: ["Douala Lions", "Yaoundé FC", "Garoua Stars", "Bafoussam United"] },
-  "Bénin": { inscrits: 6, equipes: ["Cotonou FC", "Guépards Pi", "Porto-Novo AC", "Parakou Stars", "Abomey United", "Ouidah FC"] },
-  "France": { inscrits: 5, equipes: ["Paris Pi FC", "Lyon Stars", "Marseille United", "Lille AC", "Bordeaux FC"] }
+  "Togo": { drapeau: "🇹🇬", inscrits: 6, equipes: ["FC Lomé", "Éperviers Pi", "Kara United", "Sokodé FC", "Atakpamé Stars", "Dapaong City"] },
+  "Côte d'Ivoire": { drapeau: "🇨🇮", inscrits: 5, equipes: ["Abidjan Stars", "Éléphants Pi", "Bouaké FC", "Yamoussoukro AC", "San-Pédro United"] },
+  "Sénégal": { drapeau: "🇸🇳", inscrits: 7, equipes: ["Dakar Lions", "Teranga Pi", "Saint-Louis FC", "Thiès United", "Ziguinchor AC", "Touba Stars", "Kaolack FC"] },
+  "Cameroun": { drapeau: "🇨🇲", inscrits: 4, equipes: ["Douala Lions", "Yaoundé FC", "Garoua Stars", "Bafoussam United"] },
+  "Bénin": { drapeau: "🇧🇯", inscrits: 6, equipes: ["Cotonou FC", "Guépards Pi", "Porto-Novo AC", "Parakou Stars", "Abomey United", "Ouidah FC"] },
+  "France": { drapeau: "🇫🇷", inscrits: 5, equipes: ["Paris Pi FC", "Lyon Stars", "Marseille United", "Lille AC", "Bordeaux FC"] }
 };
 
 let matchEnCours = false;
 let tempsRestant = 120;
 let timerInterval = null;
 let animFrameId = null;
-let walkoutTimer = 0;
+let cineTimer = 0;
+let pubOffset = 0;
+let cameraZoom = 1;
+let cameraFocus = { x: 320, y: 180 };
 let scoreA = 0;
 let scoreB = 0;
 let equipeA = [];
 let equipeB = [];
-let ballon = { x: 180, y: 240, vx: 0, vy: 0, porteur: null };
+let ballon = { x: 320, y: 180, vx: 0, vy: 0, porteur: null };
 let joyInput = { dx: 0, dy: 0, actif: false };
 
-// GÉNÉRATEUR DE SONS DU STADE (SIFFLET, FRAPPE, BUT)
 function jouerSonStade(type) {
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -80,11 +82,10 @@ function jouerSonStade(type) {
 
 document.addEventListener("DOMContentLoaded", () => {
   if (window.Pi) {
-    try {
-      window.Pi.init({ version: "2.0", sandbox: true });
-    } catch (e) {}
+    try { window.Pi.init({ version: "2.0", sandbox: true }); } catch (e) {}
   }
 
+  appliquerCouleursTenuesUI();
   verifierExpirations72h();
   majInterfaceClub();
   afficherDefis();
@@ -99,9 +100,6 @@ document.addEventListener("DOMContentLoaded", () => {
   setInterval(verifierExpirations72h, 30000);
 });
 
-// =========================================================
-// 1B. SYNCHRONISATION FIREBASE FIRESTORE (DÉFIS & CHAT)
-// =========================================================
 function connecterEcouteursFirebase() {
   if (!window.db || !window.firestoreTools) return;
   const { collection, onSnapshot, query, orderBy } = window.firestoreTools;
@@ -110,9 +108,7 @@ function connecterEcouteursFirebase() {
     const qDefis = query(collection(window.db, "defis"), orderBy("creeLe", "desc"));
     onSnapshot(qDefis, (snapshot) => {
       const defisFirebase = [];
-      snapshot.forEach((docSnap) => {
-        defisFirebase.push({ id: docSnap.id, ...docSnap.data() });
-      });
+      snapshot.forEach((docSnap) => defisFirebase.push({ id: docSnap.id, ...docSnap.data() }));
       if (defisFirebase.length > 0) {
         defis = defisFirebase;
         verifierExpirations72h();
@@ -140,36 +136,27 @@ function connecterEcouteursFirebase() {
 }
 
 // =========================================================
-// 2. MENU 3 BARRES, BOUTON RETOUR & NAVIGATION
+// 2. NAVIGATION & CONNEXION PI
 // =========================================================
 function toggleMenu() {
-  const drawer = document.getElementById('side-drawer');
-  if (drawer) drawer.classList.toggle('hidden');
+  document.getElementById('side-drawer')?.classList.toggle('hidden');
 }
 
 function naviguerVers(section) {
-  const drawer = document.getElementById('side-drawer');
-  if (drawer) drawer.classList.add('hidden');
+  document.getElementById('side-drawer')?.classList.add('hidden');
   showTab(section);
 }
 
 function showTab(tabName, depuisRetour = false) {
-  const toutesSections = ['duels', 'terrain', 'tournoi', 'equipe', 'mondial', 'vestiaire', 'palmares', 'regles'];
-  toutesSections.forEach(sec => {
-    const elSec = document.getElementById('sec-' + sec);
-    if (elSec) elSec.classList.add('hidden');
+  ['duels', 'terrain', 'tournoi', 'equipe', 'mondial', 'vestiaire', 'palmares', 'regles'].forEach(sec => {
+    document.getElementById('sec-' + sec)?.classList.add('hidden');
   });
-
   ['duels', 'terrain', 'tournoi', 'equipe'].forEach(tab => {
-    const elTab = document.getElementById('tab-' + tab);
-    if (elTab) elTab.classList.remove('active');
+    document.getElementById('tab-' + tab)?.classList.remove('active');
   });
 
-  const targetSec = document.getElementById('sec-' + tabName);
-  if (targetSec) targetSec.classList.remove('hidden');
-
-  const targetTab = document.getElementById('tab-' + tabName);
-  if (targetTab) targetTab.classList.add('active');
+  document.getElementById('sec-' + tabName)?.classList.remove('hidden');
+  document.getElementById('tab-' + tabName)?.classList.add('active');
 
   if (!depuisRetour && tabName !== vueActuelle) historiqueVues.push(tabName);
   vueActuelle = tabName;
@@ -192,9 +179,6 @@ function retourArriere() {
   }
 }
 
-// =========================================================
-// 3. CONNEXION PI NETWORK & PAIEMENTS
-// =========================================================
 function connecterPi() {
   if (!window.Pi) {
     alert("⚠️ Ouvrez l'application dans le Pi Browser pour connecter votre compte Pi.");
@@ -203,23 +187,17 @@ function connecterPi() {
   window.Pi.authenticate(['username', 'payments'], () => {})
     .then(auth => {
       piUser = auth.user;
-      const statusEl = document.getElementById('user-status');
-      if (statusEl) statusEl.textContent = "✅ Connecté : @" + piUser.username;
+      document.getElementById('user-status').textContent = "✅ Connecté : @" + piUser.username;
       const btn = document.getElementById('btn-login');
-      if (btn) {
-        btn.textContent = "@" + piUser.username;
-        btn.style.background = "#059669";
-        btn.style.color = "#fff";
-      }
+      btn.textContent = "@" + piUser.username;
+      btn.style.background = "#059669";
+      btn.style.color = "#fff";
     })
     .catch(() => alert("Connexion Pi annulée."));
 }
 
 function executerPaiementPi(montant, memo, onSuccess) {
-  if (montant <= 0) {
-    onSuccess();
-    return;
-  }
+  if (montant <= 0) { onSuccess(); return; }
   if (!window.Pi || !piUser) {
     if (confirm(`Mode Test / Invité.\nConfirmer le blocage de ${montant} Pi pour : ${memo} ?`)) onSuccess();
     return;
@@ -235,17 +213,18 @@ function executerPaiementPi(montant, memo, onSuccess) {
     onError: () => alert("Erreur lors de la transaction Pi.")
   });
 }
+
+// =========================================================
+// 3. DUELS LIBRES, VÉRIFICATION HEURE PROGRAMMÉE & CHAT
+// =========================================================
 function creerDefi() {
   const inEquipe = document.getElementById('in-equipe');
   const club = inEquipe ? inEquipe.value.trim() : "";
-  const date = document.getElementById('in-date')?.value || "Aujourd'hui";
+  const date = document.getElementById('in-date')?.value || "";
   const heure = document.getElementById('in-heure')?.value || "Immédiat";
   const mise = parseFloat(document.getElementById('in-mise')?.value || 0);
 
-  if (!club) {
-    alert("Veuillez saisir le nom de votre club.");
-    return;
-  }
+  if (!club) { alert("Veuillez saisir le nom de votre club."); return; }
 
   executerPaiementPi(mise, `Invitation Duel Libre (${club})`, async () => {
     const nouveau = {
@@ -280,11 +259,19 @@ function creerDefi() {
   });
 }
 
+function verifierHeureMatchAutorisee(dateStr, heureStr) {
+  if (!heureStr || heureStr === "Immédiat") return true;
+  const maintenant = new Date();
+  const dateCibleStr = dateStr || maintenant.toISOString().split('T')[0];
+  const cible = new Date(`${dateCibleStr}T${heureStr}:00`);
+  if (isNaN(cible.getTime())) return true;
+  return maintenant >= cible;
+}
+
 function verifierExpirations72h() {
   const maintenant = Date.now();
   const actifs = [];
   let modifie = false;
-
   defis.forEach(d => {
     if (d.statut !== "recue" && maintenant - (d.creeLe || maintenant) >= DUREE_72H) {
       if (!defisExpires.some(exp => exp.id === d.id)) defisExpires.unshift(d);
@@ -293,7 +280,6 @@ function verifierExpirations72h() {
       actifs.push(d);
     }
   });
-
   if (modifie) {
     defis = actifs;
     sauvegarderDefis();
@@ -312,7 +298,6 @@ function relancerDefiExpire(id) {
   sauvegarderDefis();
   afficherDefis();
   afficherExpires();
-  alert(`🔄 L'invitation de ${defi.club} a été relancée pour 72h !`);
 }
 
 function sauvegarderDefis() {
@@ -329,7 +314,6 @@ function afficherDefis() {
   }
   box.innerHTML = defis.map(d => {
     const estRecue = d.statut === "recue";
-    const heuresRestantes = Math.max(1, Math.round((DUREE_72H - (Date.now() - (d.creeLe || Date.now()))) / 3600000));
     const badge = estRecue
       ? `<span style="background:#10b981;color:#fff;padding:2px 6px;border-radius:4px;font-size:10px;font-weight:800">✅ INVITATION REÇUE • MATCH CONFIRMÉ</span>`
       : (d.mise === 0
@@ -341,14 +325,14 @@ function afficherDefis() {
       : `🛡️ ${d.club} (11)`;
 
     const boutonAction = estRecue
-      ? `<button type="button" class="btn-pi" style="background:#10b981;color:#fff" onclick="demarrerMatchLive('${d.club}', 'DUEL CONFIRMÉ')">Entrer</button>`
+      ? `<button type="button" class="btn-pi" style="background:#10b981;color:#fff" onclick="tenterLancementDuel('${d.club}', '${d.date || ''}', '${d.heure || 'Immédiat'}', 'DUEL CONFIRMÉ')">Jouer</button>`
       : `<button type="button" class="btn-pi" onclick="accepterDefi('${d.id}')">Défier</button>`;
 
     return `
       <div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:10px;margin-bottom:8px;${estRecue ? 'border:1px solid #10b981' : ''}">
         <div>
           <div style="font-weight:800;font-size:13px">${titreMatch}</div>
-          <div style="font-size:11px;color:#94a3b8">📅 ${d.date} • ${d.heure} ${estRecue ? '• Duel validé publiquement' : '• Expire dans ' + heuresRestantes + 'h'}</div>
+          <div style="font-size:11px;color:#94a3b8">📅 ${d.date || "Aujourd'hui"} • ${d.heure || "Immédiat"}</div>
           <div style="margin-top:4px">${badge}</div>
         </div>
         ${boutonAction}
@@ -357,14 +341,19 @@ function afficherDefis() {
   }).join('');
 }
 
+function tenterLancementDuel(adversaire, dateStr, heureStr, badge) {
+  if (!verifierHeureMatchAutorisee(dateStr, heureStr)) {
+    alert(`⏳ MATCH PROGRAMMÉ :\nCe duel est prévu le ${dateStr || "Aujourd'hui"} à ${heureStr}.\nVeuillez attendre l'heure officielle du coup d'envoi !`);
+    return;
+  }
+  preparerAvantMatch(adversaire, badge);
+}
+
 function afficherExpires() {
   const box = document.getElementById('box-expires');
   const liste = document.getElementById('liste-expires');
   if (!box || !liste) return;
-  if (defisExpires.length === 0) {
-    box.classList.add('hidden');
-    return;
-  }
+  if (defisExpires.length === 0) { box.classList.add('hidden'); return; }
   box.classList.remove('hidden');
   liste.innerHTML = defisExpires.map(d => `
     <div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:8px;margin-bottom:6px;border-left:3px solid #f87171">
@@ -388,23 +377,20 @@ function accepterDefi(id) {
     if (window.db && window.firestoreTools && !String(defi.id).startsWith("init_") && !String(defi.id).startsWith("local_")) {
       try {
         const { doc, updateDoc } = window.firestoreTools;
-        await updateDoc(doc(window.db, "defis", defi.id), {
-          statut: "recue",
-          adversaire: defi.adversaire
-        });
+        await updateDoc(doc(window.db, "defis", defi.id), { statut: "recue", adversaire: defi.adversaire });
       } catch (e) {}
     }
 
     sauvegarderDefis();
     afficherDefis();
 
-    if (defi.heure === "Immédiat" || !defi.date || defi.date === "Aujourd'hui") {
-      demarrerMatchLive(defi.club, defi.mise > 0 ? "DUEL PI" : "AMICAL");
+    if (verifierHeureMatchAutorisee(defi.date, defi.heure)) {
+      preparerAvantMatch(defi.club, defi.mise > 0 ? "DUEL PI" : "AMICAL");
     } else {
       matchsProgrammes.push(defi);
       localStorage.setItem('pfc_prog', JSON.stringify(matchsProgrammes));
       afficherProgrammes();
-      alert(`✅ Invitation reçue ! Le match ${defi.club} VS ${defi.adversaire} est affiché publiquement.`);
+      alert(`✅ Invitation reçue ! Le match ${defi.club} VS ${defi.adversaire} débutera à ${defi.heure}.`);
     }
   });
 }
@@ -413,14 +399,11 @@ function afficherProgrammes() {
   const box = document.getElementById('box-programmes');
   const liste = document.getElementById('liste-programmes');
   if (!box || !liste) return;
-  if (matchsProgrammes.length === 0) {
-    box.classList.add('hidden');
-    return;
-  }
+  if (matchsProgrammes.length === 0) { box.classList.add('hidden'); return; }
   box.classList.remove('hidden');
   liste.innerHTML = matchsProgrammes.map((m, idx) => `
     <div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:8px;margin-bottom:6px;border-left:3px solid #fbbf24">
-      <div style="font-size:12px"><strong>vs ${m.club}</strong> • ${m.date} à ${m.heure}</div>
+      <div style="font-size:12px"><strong>vs ${m.club}</strong> • ${m.date || "Aujourd'hui"} à ${m.heure}</div>
       <button type="button" class="btn-pi" onclick="lancerMatchProgrammeIndex(${idx})">Jouer</button>
     </div>
   `).join('');
@@ -428,43 +411,27 @@ function afficherProgrammes() {
 
 function lancerMatchProgrammeIndex(idx) {
   const m = matchsProgrammes[idx];
-  if (m) demarrerMatchLive(m.club, m.mise > 0 ? "DUEL PI" : "PROGRAMMÉ");
+  if (m) tenterLancementDuel(m.club, m.date, m.heure, "PROGRAMMÉ");
 }
 
 function declencherMatchProgramme() {
-  const alarm = document.getElementById('alarm-banner');
-  if (alarm) alarm.classList.add('hidden');
-  demarrerMatchLive("Adversaire Officiel", "DUEL LIVE");
-               }
-// =========================================================
-// 4. DUELS LIBRES & STATUT PUBLIC "INVITATION REÇUE"
-// =========================================================
+  document.getElementById('alarm-banner')?.classList.add('hidden');
+  preparerAvantMatch("Adversaire Officiel", "DUEL LIVE");
+}
 
-      
-// =========================================================
-// 5. CHAT DUEL LIBRE (CONNECTÉ À FIREBASE)
-// =========================================================
 async function envoyerChatDuel() {
   const input = document.getElementById('in-chat-duel');
-  if (!input) return;
+  if (!input || !input.value.trim()) return;
   const texte = input.value.trim();
-  if (!texte) return;
-
   const auteur = piUser ? "@" + piUser.username : "Joueur Invité";
   input.value = "";
 
   if (window.db && window.firestoreTools) {
     try {
       const { collection, addDoc } = window.firestoreTools;
-      await addDoc(collection(window.db, "chat_duels"), {
-        auteur: auteur,
-        texte: texte,
-        timestamp: Date.now()
-      });
+      await addDoc(collection(window.db, "chat_duels"), { auteur, texte, timestamp: Date.now() });
       return;
-    } catch (e) {
-      console.error("Erreur envoi message Firebase:", e);
-    }
+    } catch (e) {}
   }
 
   const chatBox = document.getElementById('chat-duel-messages');
@@ -475,17 +442,16 @@ async function envoyerChatDuel() {
     chatBox.appendChild(div);
     chatBox.scrollTop = chatBox.scrollHeight;
   }
-    }
+  }
 // =========================================================
-// 6. ENTRÉE DES JOUEURS, SPECTATEURS & MATCH 11 VS 11
+// 4. ÉCRAN 4-3-3, CINÉMATIQUES & MOTEUR MATCH 11 VS 11
 // =========================================================
 function lancerEntrainementSolo() {
-  const drawer = document.getElementById('side-drawer');
-  if (drawer) drawer.classList.add('hidden');
-  demarrerMatchLive("IA Club (11)", "SOLO IA");
+  document.getElementById('side-drawer')?.classList.add('hidden');
+  preparerAvantMatch("IA Club (11)", "SOLO IA");
 }
 
-function demarrerMatchLive(nomAdversaire, modeBadge) {
+function preparerAvantMatch(nomAdversaire, modeBadge) {
   showTab('terrain');
   const elTeamB = document.getElementById('team-b-name');
   const elBadge = document.getElementById('mode-badge');
@@ -496,14 +462,58 @@ function demarrerMatchLive(nomAdversaire, modeBadge) {
   scoreB = 0;
   tempsRestant = 120;
   majScoreboard();
-  preparerEntreeJoueurs();
+  initEquipes11v11();
+  matchEnCours = false;
+  gameState = 'compo';
+
+  // Afficher composition 4-3-3 avec visages et drapeaux
+  const ecranCompo = document.getElementById('ecran-compo');
+  const affiche = document.getElementById('compo-affiche');
+  const grille = document.getElementById('grille-433');
+  if (affiche) affiche.textContent = `🇹🇬 Mon Club (4-3-3) VS 🇧🇷 ${nomAdversaire} (4-3-3)`;
+  if (grille) {
+    const lignes = [
+      { titre: "ATTAQUE (3)", joueurs: ["🧑🏾‍🦱 #11 AG", "🧑🏽‍🦱 #9 BU", "🧑🏿‍🦱 #7 AD"] },
+      { titre: "MILIEU (3)", joueurs: ["🧑🏽 #8 MC", "🧑🏾 #6 MDC", "🧑🏼 #10 MOC"] },
+      { titre: "DÉFENSE (4)", joueurs: ["🧑🏿 #3 DG", "🧑🏾 #4 DC", "🧑🏽 #5 DC", "🧑🏾‍🦱 #2 DD"] },
+      { titre: "GARDIEN (1)", joueurs: ["🧤 #1 GB"] }
+    ];
+    grille.innerHTML = lignes.map(l => `
+      <div style="text-align:center">
+        <div style="font-size:9px;color:#fbbf24;font-weight:800">${l.titre}</div>
+        <div style="display:flex;justify-content:center;gap:8px;margin-top:2px">
+          ${l.joueurs.map(j => `<span style="background:rgba(255,255,255,0.12);padding:3px 7px;border-radius:12px;font-size:10px;color:#fff;border:1px solid rgba(255,255,255,0.25)">🇹🇬 ${j}</span>`).join('')}
+        </div>
+      </div>
+    `).join('');
+  }
+  if (ecranCompo) ecranCompo.classList.remove('hidden');
+}
+
+function passerAuStadeVide() {
+  document.getElementById('ecran-compo')?.classList.add('hidden');
+  document.getElementById('ecran-touchez')?.classList.remove('hidden');
+  gameState = 'touchez';
+  dessinerStadeUltraRealiste(true); // Stade vide éclairé
+}
+
+function lancerCinematiqueTunnel() {
+  document.getElementById('ecran-touchez')?.classList.add('hidden');
+  // Placement en 2 lignes dans le tunnel gauche
+  equipeA.forEach((j, i) => { j.x = 30 + i * 12; j.y = 165; });
+  equipeB.forEach((j, i) => { j.x = 30 + i * 12; j.y = 195; });
+
   matchEnCours = true;
   gameState = 'walkout';
-  walkoutTimer = 110;
-
+  cineTimer = 95;
   const comm = document.getElementById('commentaire');
-  if (comm) comm.textContent = "🎺 Entrée des 22 joueurs et de l'arbitre sur la pelouse...";
+  if (comm) comm.textContent = "🎺 Sortie des deux équipes du tunnel en ligne...";
 
+  if (animFrameId) cancelAnimationFrame(animFrameId);
+  boucleJeu();
+}
+
+function demarrerChronoMatch() {
   if (timerInterval) clearInterval(timerInterval);
   timerInterval = setInterval(() => {
     if (!matchEnCours || gameState !== 'playing') return;
@@ -512,12 +522,8 @@ function demarrerMatchLive(nomAdversaire, modeBadge) {
     const sec = String(tempsRestant % 60).padStart(2, '0');
     const chronoEl = document.getElementById('chrono');
     if (chronoEl) chronoEl.textContent = `${min}:${sec}`;
-
     if (tempsRestant <= 0) terminerMatch();
   }, 1000);
-
-  if (animFrameId) cancelAnimationFrame(animFrameId);
-  boucleJeu();
 }
 
 function terminerMatch() {
@@ -535,116 +541,135 @@ function terminerMatch() {
   }
 }
 
-function preparerEntreeJoueurs() {
-  initEquipes11v11();
-  // Positionnement dans le tunnel gauche avant l'entrée
-  equipeA.forEach((j, i) => {
-    j.x = 18;
-    j.y = 248 + i * 14;
-  });
-  equipeB.forEach((j, i) => {
-    j.x = 18;
-    j.y = 232 - i * 14;
-  });
-}
-
 function initEquipes11v11() {
+  // Terrain horizontal 640x360 : Équipe A à gauche, Équipe B à droite
   const posA = [
-    { x: 180, y: 442, role: 'GK' },
-    { x: 60, y: 380 }, { x: 140, y: 388 }, { x: 220, y: 388 }, { x: 300, y: 380 },
-    { x: 88, y: 315 }, { x: 180, y: 325 }, { x: 272, y: 315 },
-    { x: 68, y: 258 }, { x: 180, y: 245, actif: true }, { x: 292, y: 258 }
+    { x: 52, y: 180, role: 'GK' },
+    { x: 125, y: 65 }, { x: 120, y: 140 }, { x: 120, y: 220 }, { x: 125, y: 295 },
+    { x: 210, y: 95 }, { x: 195, y: 180 }, { x: 210, y: 265 },
+    { x: 285, y: 75 }, { x: 300, y: 180, actif: true }, { x: 285, y: 285 }
   ];
   const posB = [
-    { x: 180, y: 38, role: 'GK' },
-    { x: 60, y: 100 }, { x: 140, y: 92 }, { x: 220, y: 92 }, { x: 300, y: 100 },
-    { x: 88, y: 165 }, { x: 180, y: 155 }, { x: 272, y: 165 },
-    { x: 68, y: 215 }, { x: 180, y: 220 }, { x: 292, y: 215 }
+    { x: 588, y: 180, role: 'GK' },
+    { x: 515, y: 65 }, { x: 520, y: 140 }, { x: 520, y: 220 }, { x: 515, y: 295 },
+    { x: 430, y: 95 }, { x: 445, y: 180 }, { x: 430, y: 265 },
+    { x: 355, y: 75 }, { x: 340, y: 180 }, { x: 355, y: 285 }
   ];
 
   equipeA = posA.map((p, i) => ({ ...p, baseX: p.x, baseY: p.y, num: i + 1, pas: 0, peau: i % 2 === 0 ? '#8d5524' : '#e0ac69' }));
   equipeB = posB.map((p, i) => ({ ...p, baseX: p.x, baseY: p.y, num: i + 1, pas: 0, peau: i % 3 === 0 ? '#5c3818' : '#f1c27d' }));
-  ballon = { x: 180, y: 240, vx: 0, vy: 0, porteur: equipeA[9] };
+  ballon = { x: 320, y: 180, vx: 0, vy: 0, porteur: equipeA[9] };
 }
 
 function boucleJeu() {
   if (!matchEnCours) return;
   mettreAJourPhysique();
-  dessinerStadeUltraRealiste();
+  dessinerStadeUltraRealiste(false);
   animFrameId = requestAnimationFrame(boucleJeu);
 }
 
 function mettreAJourPhysique() {
-  // ANIMATION D'ENTRÉE DES JOUEURS (WALKOUT)
+  pubOffset = (pubOffset + 1.2) % 640;
+
+  // 1. SORTIE DU TUNNEL EN LIGNE
   if (gameState === 'walkout') {
-    walkoutTimer--;
-    equipeA.forEach(j => {
-      j.x += (j.baseX - j.x) * 0.06;
-      j.y += (j.baseY - j.y) * 0.06;
+    cineTimer--;
+    equipeA.forEach((j, i) => {
+      j.x += ((190 + i * 11) - j.x) * 0.07;
+      j.y += (165 - j.y) * 0.07;
       j.pas += 0.3;
+    });
+    equipeB.forEach((j, i) => {
+      j.x += ((190 + i * 11) - j.x) * 0.07;
+      j.y += (195 - j.y) * 0.07;
+      j.pas += 0.3;
+    });
+    if (cineTimer <= 0) {
+      gameState = 'handshake';
+      cineTimer = 75;
+      const comm = document.getElementById('commentaire');
+      if (comm) comm.textContent = "🤝 Alignement et poignée de mains officielle...";
+    }
+    return;
+  }
+
+  // 2. POIGNÉE DE MAINS & PLACEMENT SUR LE TERRAIN
+  if (gameState === 'handshake') {
+    cineTimer--;
+    equipeA.forEach(j => {
+      j.x += (j.baseX - j.x) * 0.08;
+      j.y += (j.baseY - j.y) * 0.08;
+      j.pas += 0.25;
     });
     equipeB.forEach(j => {
-      j.x += (j.baseX - j.x) * 0.06;
-      j.y += (j.baseY - j.y) * 0.06;
-      j.pas += 0.3;
+      j.x += (j.baseX - j.x) * 0.08;
+      j.y += (j.baseY - j.y) * 0.08;
+      j.pas += 0.25;
     });
-    if (walkoutTimer <= 0) {
+    if (cineTimer <= 0) {
       gameState = 'playing';
       jouerSonStade('sifflet');
+      demarrerChronoMatch();
       const comm = document.getElementById('commentaire');
       if (comm) comm.textContent = "⚽ Coup d'envoi sifflé ! À vous de jouer !";
     }
     return;
   }
 
-  const vitesseJoueur = 2.4 * (clubEndurance / 70);
+  // 3. JEU EN COURS & LUTTE POUR LE BALLON
+  const vitesseJoueur = 2.8 * (clubEndurance / 70);
   const joueurActif = equipeA.find(j => j.actif) || equipeA[9];
 
   if (joyInput.actif && joueurActif) {
-    joueurActif.x = Math.max(22, Math.min(338, joueurActif.x + joyInput.dx * vitesseJoueur));
-    joueurActif.y = Math.max(24, Math.min(456, joueurActif.y + joyInput.dy * vitesseJoueur));
-    joueurActif.pas += 0.35;
+    joueurActif.x = Math.max(36, Math.min(604, joueurActif.x + joyInput.dx * vitesseJoueur));
+    joueurActif.y = Math.max(36, Math.min(324, joueurActif.y + joyInput.dy * vitesseJoueur));
+    joueurActif.pas += 0.38;
   }
 
+  // Coéquipiers A en soutien
   equipeA.forEach(j => {
     if (j.actif) return;
     if (j.role === 'GK') {
-      j.x += (Math.max(135, Math.min(225, ballon.x)) - j.x) * 0.09;
+      j.y += (Math.max(140, Math.min(220, ballon.y)) - j.y) * 0.1;
     } else {
-      const cibleY = j.baseY + (ballon.y - 240) * 0.35;
-      const cibleX = j.baseX + (ballon.x - 180) * 0.25;
-      j.x += (cibleX - j.x) * 0.035;
-      j.y += (cibleY - j.y) * 0.035;
+      const cibleX = j.baseX + (ballon.x - 320) * 0.4;
+      const cibleY = j.baseY + (ballon.y - 180) * 0.3;
+      j.x += (cibleX - j.x) * 0.04;
+      j.y += (cibleY - j.y) * 0.04;
       j.pas += 0.15;
     }
   });
 
+  // Adversaires B : Pressing actif et lutte pour récupérer la balle
   equipeB.forEach(j => {
     if (j.role === 'GK') {
-      j.x += (Math.max(135, Math.min(225, ballon.x)) - j.x) * 0.09;
+      j.y += (Math.max(140, Math.min(220, ballon.y)) - j.y) * 0.1;
     } else {
-      const distBallon = Math.hypot(ballon.x - j.x, ballon.y - j.y);
-      if (distBallon < 110) {
-        j.x += ((ballon.x - j.x) / distBallon) * 1.45;
-        j.y += ((ballon.y - j.y) / distBallon) * 1.45;
-        j.pas += 0.25;
+      const dist = Math.hypot(ballon.x - j.x, ballon.y - j.y);
+      if (dist < 140) {
+        j.x += ((ballon.x - j.x) / dist) * 1.85;
+        j.y += ((ballon.y - j.y) / dist) * 1.85;
+        j.pas += 0.28;
       } else {
-        j.x += (j.baseX - j.x) * 0.03;
-        j.y += (j.baseY - j.y) * 0.03;
+        j.x += (j.baseX - j.x) * 0.035;
+        j.y += (j.baseY - j.y) * 0.035;
       }
     }
   });
 
+  // Mouvement du ballon et duels physiques
   if (ballon.porteur) {
-    ballon.x = ballon.porteur.x;
-    ballon.y = ballon.porteur.y - (equipeA.includes(ballon.porteur) ? 9 : -9);
+    ballon.x = ballon.porteur.x + (equipeA.includes(ballon.porteur) ? 10 : -10);
+    ballon.y = ballon.porteur.y + 4;
 
+    // L'IA attaque vers la gauche et tire près de la surface
     if (equipeB.includes(ballon.porteur)) {
-      ballon.porteur.y += 1.6;
-      ballon.porteur.pas += 0.3;
-      if (ballon.porteur.y > 365 || Math.random() < 0.015) {
-        ballon.vx = (180 - ballon.x) * 0.04;
-        ballon.vy = 6.8;
+      ballon.porteur.x -= 2.0;
+      ballon.porteur.y += (180 - ballon.porteur.y) * 0.02;
+      ballon.porteur.pas += 0.32;
+      if (ballon.porteur.x < 155 || Math.random() < 0.015) {
+        ballon.vx = -9.5;
+        ballon.vy = (180 - ballon.y) * 0.05;
         ballon.porteur = null;
         jouerSonStade('frappe');
       }
@@ -655,44 +680,56 @@ function mettreAJourPhysique() {
     ballon.vx *= 0.96;
     ballon.vy *= 0.96;
 
-    if (ballon.x < 18 || ballon.x > 342) ballon.vx *= -0.8;
+    if (ballon.y < 34 || ballon.y > 326) ballon.vy *= -0.8;
 
-    if (ballon.y <= 22 && ballon.x > 130 && ballon.x < 230) {
+    // Buts à droite (Équipe A marque) et à gauche (Équipe B marque)
+    if (ballon.x >= 606 && ballon.y > 135 && ballon.y < 225) {
       scoreA++;
       signalerBut("⚽ BUUUUT POUR VOTRE CLUB !");
       return;
     }
-    if (ballon.y >= 458 && ballon.x > 130 && ballon.x < 230) {
+    if (ballon.x <= 34 && ballon.y > 135 && ballon.y < 225) {
       scoreB++;
       signalerBut("⚽ But de l'adversaire !");
       return;
     }
-    if (ballon.y < 22 || ballon.y > 458) ballon.vy *= -0.8;
+    if (ballon.x < 34 || ballon.x > 606) ballon.vx *= -0.8;
   }
 
+  // Interaction & Lutte pour arracher le ballon au contact
   [...equipeA, ...equipeB].forEach(j => {
     if (j === ballon.porteur) return;
-    if (Math.hypot(ballon.x - j.x, ballon.y - j.y) < 12) {
-      ballon.porteur = j;
-      ballon.vx = 0;
-      ballon.vy = 0;
-      if (equipeA.includes(j)) {
-        equipeA.forEach(p => p.actif = false);
-        j.actif = true;
+    if (Math.hypot(ballon.x - j.x, ballon.y - j.y) < 15) {
+      if (!ballon.porteur || Math.random() < 0.14) {
+        ballon.porteur = j;
+        ballon.vx = 0;
+        ballon.vy = 0;
+        jouerSonStade('frappe');
+        if (equipeA.includes(j)) {
+          equipeA.forEach(p => p.actif = false);
+          j.actif = true;
+        }
       }
     }
   });
-    }
+
+  // Caméra dynamique : zoom progressif près des surfaces de réparation
+  const procheBut = ballon.x > 460 || ballon.x < 180;
+  const cibleZoom = procheBut ? 1.24 : 1.0;
+  cameraZoom += (cibleZoom - cameraZoom) * 0.06;
+  cameraFocus.x += (ballon.x - cameraFocus.x) * 0.08;
+  cameraFocus.y += (ballon.y - cameraFocus.y) * 0.08;
+                             }
 function actionPasse() {
   if (!matchEnCours || gameState !== 'playing') return;
   const porteur = equipeA.find(j => j.actif) || equipeA[9];
   if (ballon.porteur !== porteur) return;
 
-  let cible = equipeA.find(j => j !== porteur && j.y < porteur.y) || equipeA[8];
+  let cible = equipeA.find(j => j !== porteur && j.x > porteur.x) || equipeA[8];
   const angle = Math.atan2(cible.y - porteur.y, cible.x - porteur.x);
   ballon.porteur = null;
-  ballon.vx = Math.cos(angle) * 8;
-  ballon.vy = Math.sin(angle) * 8;
+  ballon.vx = Math.cos(angle) * 10;
+  ballon.vy = Math.sin(angle) * 10;
   jouerSonStade('frappe');
   const comm = document.getElementById('commentaire');
   if (comm) comm.textContent = "👟 Belle passe vers l'avant !";
@@ -702,11 +739,11 @@ function actionTacle() {
   if (!matchEnCours || gameState !== 'playing') return;
   const joueurActif = equipeA.find(j => j.actif) || equipeA[9];
   const angle = Math.atan2(ballon.y - joueurActif.y, ballon.x - joueurActif.x);
-  joueurActif.x += Math.cos(angle) * 18;
-  joueurActif.y += Math.sin(angle) * 18;
+  joueurActif.x += Math.cos(angle) * 24;
+  joueurActif.y += Math.sin(angle) * 24;
   jouerSonStade('frappe');
 
-  if (Math.hypot(ballon.x - joueurActif.x, ballon.y - joueurActif.y) < 24) {
+  if (Math.hypot(ballon.x - joueurActif.x, ballon.y - joueurActif.y) < 30) {
     ballon.porteur = joueurActif;
     ballon.vx = 0;
     ballon.vy = 0;
@@ -720,11 +757,11 @@ function actionTir() {
   const porteur = equipeA.find(j => j.actif) || equipeA[9];
   if (ballon.porteur !== porteur) return;
 
-  const cibleX = 145 + Math.random() * 70;
-  const angle = Math.atan2(18 - porteur.y, cibleX - porteur.x);
+  const cibleY = 148 + Math.random() * 64;
+  const angle = Math.atan2(cibleY - porteur.y, 610 - porteur.x);
   ballon.porteur = null;
-  ballon.vx = Math.cos(angle) * 11;
-  ballon.vy = Math.sin(angle) * 11;
+  ballon.vx = Math.cos(angle) * 13.5;
+  ballon.vy = Math.sin(angle) * 13.5;
   jouerSonStade('frappe');
   const comm = document.getElementById('commentaire');
   if (comm) comm.textContent = "🔥 Frappe puissante au but !";
@@ -751,135 +788,220 @@ function majScoreboard() {
   if (sB) sB.textContent = scoreB;
 }
 
-function dessinerJoueurHumain(ctx, j, couleurMaillot, couleurShort, estActif) {
+// =========================================================
+// 5. RENDU 2D : GRANDS JOUEURS, FOULE, PUBS LED, ARBITRES & RADAR
+// =========================================================
+function dessinerJoueurHumain(ctx, j, couleurMaillot, couleurShort, estActif, aLeBallon) {
   const x = j.x;
   const y = j.y;
-  const balancement = Math.sin(j.pas || 0) * 3;
+  const bal = Math.sin(j.pas || 0) * 4;
 
+  // Indicateur triangulaire au-dessus du porteur de balle
+  if (aLeBallon) {
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.moveTo(x, y - 28);
+    ctx.lineTo(x - 6, y - 36);
+    ctx.lineTo(x + 6, y - 36);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Cercle lumineux sous le joueur contrôlé
   if (estActif) {
     ctx.beginPath();
-    ctx.ellipse(x, y + 8, 11, 5, 0, 0, Math.PI * 2);
-    ctx.strokeStyle = '#fde047';
-    ctx.lineWidth = 2;
+    ctx.ellipse(x, y + 12, 14, 6, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2.5;
     ctx.stroke();
   }
 
+  // Ombre au sol
   ctx.beginPath();
-  ctx.ellipse(x, y + 7, 7, 3, 0, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.ellipse(x, y + 11, 10, 4, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(0,0,0,0.4)';
   ctx.fill();
 
+  // Jambes & Crampons
   ctx.strokeStyle = j.peau || '#8d5524';
-  ctx.lineWidth = 2.5;
+  ctx.lineWidth = 3.5;
   ctx.beginPath();
-  ctx.moveTo(x - 3, y + 1);
-  ctx.lineTo(x - 3, y + 7 + balancement);
-  ctx.moveTo(x + 3, y + 1);
-  ctx.lineTo(x + 3, y + 7 - balancement);
+  ctx.moveTo(x - 4, y + 2);
+  ctx.lineTo(x - 4 - bal * 0.5, y + 11);
+  ctx.moveTo(x + 4, y + 2);
+  ctx.lineTo(x + 4 + bal * 0.5, y + 11);
   ctx.stroke();
 
+  // Short
   ctx.fillStyle = couleurShort;
-  ctx.fillRect(x - 5, y - 1, 10, 4);
+  ctx.fillRect(x - 7, y - 2, 14, 6);
 
+  // Maillot grand format
   ctx.fillStyle = j.role === 'GK' ? '#10b981' : couleurMaillot;
-  ctx.fillRect(x - 6, y - 9, 12, 9);
+  ctx.fillRect(x - 8, y - 14, 16, 12);
+  ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x - 8, y - 14, 16, 12);
 
+  // Bras
   ctx.strokeStyle = j.peau || '#8d5524';
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 2.8;
   ctx.beginPath();
-  ctx.moveTo(x - 6, y - 8);
-  ctx.lineTo(x - 8, y - 2 - balancement * 0.5);
-  ctx.moveTo(x + 6, y - 8);
-  ctx.lineTo(x + 8, y - 2 + balancement * 0.5);
+  ctx.moveTo(x - 8, y - 12);
+  ctx.lineTo(x - 11, y - 3 + bal * 0.6);
+  ctx.moveTo(x + 8, y - 12);
+  ctx.lineTo(x + 11, y - 3 - bal * 0.6);
   ctx.stroke();
 
+  // Tête & Cheveux
   ctx.beginPath();
-  ctx.arc(x, y - 13, 4, 0, Math.PI * 2);
+  ctx.arc(x, y - 19, 5.5, 0, Math.PI * 2);
   ctx.fillStyle = j.peau || '#8d5524';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(x, y - 20.5, 5.2, Math.PI, Math.PI * 2);
+  ctx.fillStyle = '#0f172a';
   ctx.fill();
 }
 
-function dessinerStadeUltraRealiste() {
+function dessinerStadeUltraRealiste(stadeVide = false) {
   const canvas = document.getElementById('stade');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
   const w = canvas.width;
   const h = canvas.height;
 
-  // 1. Tribunes sombres autour du stade
+  ctx.save();
+  // Caméra dynamique (Zoom près des buts)
+  if (!stadeVide && cameraZoom > 1.01) {
+    ctx.translate(w / 2, h / 2);
+    ctx.scale(cameraZoom, cameraZoom);
+    ctx.translate(-cameraFocus.x, -cameraFocus.y);
+  }
+
+  // 1. Tribunes & Banderoles supporters
   ctx.fillStyle = '#0f172a';
   ctx.fillRect(0, 0, w, h);
 
-  // 2. Spectateurs animés dans les tribunes gauche et droite
-  const couleursFoule = ['#f59e0b', '#38bdf8', '#ef4444', '#10b981', '#ffffff', '#a855f7'];
-  const animFoule = Math.sin(Date.now() / 180) * 1.8;
-  for (let sy = 14; sy < h - 10; sy += 10) {
-    const colG = couleursFoule[(sy / 10) % couleursFoule.length];
-    const colD = couleursFoule[((sy / 10) + 2) % couleursFoule.length];
-    ctx.fillStyle = colG;
-    ctx.beginPath();
-    ctx.arc(7, sy + (matchEnCours ? animFoule : 0), 3, 0, Math.PI * 2);
-    ctx.fill();
+  // Banderoles colorées haut & bas
+  ctx.fillStyle = '#b91c1c';
+  ctx.fillRect(40, 14, 180, 6);
+  ctx.fillStyle = '#1d4ed8';
+  ctx.fillRect(420, 14, 180, 6);
+  ctx.fillStyle = '#f59e0b';
+  ctx.fillRect(180, h - 20, 280, 6);
 
-    ctx.fillStyle = colD;
-    ctx.beginPath();
-    ctx.arc(w - 7, sy - (matchEnCours ? animFoule : 0), 3, 0, Math.PI * 2);
-    ctx.fill();
+  // 2. Public animé dans les tribunes (sauf si stade vide)
+  if (!stadeVide) {
+    const couleursFoule = ['#f59e0b', '#38bdf8', '#ef4444', '#10b981', '#ffffff', '#a855f7'];
+    const saut = Math.sin(Date.now() / 160) * 2;
+    for (let sx = 24; sx < w - 20; sx += 11) {
+      ctx.fillStyle = couleursFoule[(sx / 11) % couleursFoule.length];
+      ctx.beginPath();
+      ctx.arc(sx, 8 + saut, 3.5, 0, Math.PI * 2);
+      ctx.arc(sx, h - 8 - saut, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
-  // 3. Pelouse rayée à l'intérieur des tribunes
-  const marge = 14;
-  const terrainH = h - marge * 2;
-  for (let i = 0; i < 12; i++) {
+  // 3. Panneaux publicitaires LED défilants
+  ctx.fillStyle = '#020617';
+  ctx.fillRect(28, 21, w - 56, 9);
+  ctx.fillRect(28, h - 30, w - 56, 9);
+  ctx.fillStyle = '#fbbf24';
+  ctx.font = 'bold 8px sans-serif';
+  const pubTexte = "⚽ PI NETWORK • PI FOOTBALL CLASH • TOURNOI MONDIAL 80% • FAIR-PLAY • ";
+  ctx.fillText(pubTexte + pubTexte, 30 - (pubOffset % 260), 28);
+  ctx.fillText(pubTexte + pubTexte, 30 - (pubOffset % 260), h - 23);
+
+  // 4. Pelouse rayée horizontale
+  const px = 30, py = 32, pw = w - 60, ph = h - 64;
+  for (let i = 0; i < 14; i++) {
     ctx.fillStyle = i % 2 === 0 ? '#15803d' : '#166534';
-    ctx.fillRect(marge, marge + i * (terrainH / 12), w - marge * 2, terrainH / 12);
+    ctx.fillRect(px + i * (pw / 14), py, pw / 14, ph);
   }
 
-  // 4. Lignes blanches du terrain
-  ctx.strokeStyle = 'rgba(255,255,255,0.88)';
+  // 5. Lignes blanches, rond central, surfaces & buts
+  ctx.strokeStyle = 'rgba(255,255,255,0.9)';
   ctx.lineWidth = 2;
-  ctx.strokeRect(18, 20, w - 36, h - 40);
+  ctx.strokeRect(px + 4, py + 4, pw - 8, ph - 8);
   ctx.beginPath();
-  ctx.moveTo(18, h / 2);
-  ctx.lineTo(w - 18, h / 2);
+  ctx.moveTo(w / 2, py + 4);
+  ctx.lineTo(w / 2, py + ph - 4);
   ctx.stroke();
 
-  // Rond central
   ctx.beginPath();
-  ctx.arc(w / 2, h / 2, 40, 0, Math.PI * 2);
+  ctx.arc(w / 2, h / 2, 42, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Surfaces de réparation et buts
-  ctx.strokeRect(95, 20, 170, 62);
-  ctx.strokeRect(95, h - 82, 170, 62);
+  // Surfaces de réparation gauche et droite
+  ctx.strokeRect(px + 4, h / 2 - 75, 78, 150);
+  ctx.strokeRect(px + pw - 82, h / 2 - 75, 78, 150);
+
+  // Cages de buts
   ctx.fillStyle = 'rgba(255,255,255,0.35)';
-  ctx.fillRect(130, 11, 100, 9);
-  ctx.fillRect(130, h - 20, 100, 9);
+  ctx.fillRect(px - 6, h / 2 - 45, 10, 90);
+  ctx.fillRect(px + pw - 4, h / 2 - 45, 10, 90);
   ctx.strokeStyle = '#ffffff';
-  ctx.strokeRect(130, 11, 100, 9);
-  ctx.strokeRect(130, h - 20, 100, 9);
+  ctx.strokeRect(px - 6, h / 2 - 45, 10, 90);
+  ctx.strokeRect(px + pw - 4, h / 2 - 45, 10, 90);
 
-  // Arbitre, joueurs et ballon
-  dessinerJoueurHumain(ctx, { x: 80, y: 240, pas: 0, peau: '#e0ac69' }, '#111827', '#111827', false);
-  equipeA.forEach(j => dessinerJoueurHumain(ctx, j, tenueA.principal, tenueA.secondaire, j.actif));
-  equipeB.forEach(j => dessinerJoueurHumain(ctx, j, tenueB.principal, tenueB.secondaire, false));
+  // 6. Arbitre central + 2 Arbitres de touche avec drapeau jaune
+  if (!stadeVide) {
+    dessinerJoueurHumain(ctx, { x: w / 2, y: 120, pas: 0, peau: '#e0ac69' }, '#111827', '#111827', false, false);
+    dessinerJoueurHumain(ctx, { x: Math.min(w / 2, ballon.x), y: 26, pas: 0, peau: '#e0ac69' }, '#facc15', '#111827', false, false);
+    dessinerJoueurHumain(ctx, { x: Math.max(w / 2, ballon.x), y: h - 22, pas: 0, peau: '#e0ac69' }, '#facc15', '#111827', false, false);
 
-  ctx.beginPath();
-  ctx.arc(ballon.x + 1, ballon.y + 2, 4.5, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(0,0,0,0.4)';
-  ctx.fill();
+    // 22 joueurs sur le terrain
+    equipeA.forEach(j => dessinerJoueurHumain(ctx, j, tenueA.principal, tenueA.secondaire, j.actif, ballon.porteur === j));
+    equipeB.forEach(j => dessinerJoueurHumain(ctx, j, tenueB.principal, tenueB.secondaire, false, ballon.porteur === j));
 
-  ctx.beginPath();
-  ctx.arc(ballon.x, ballon.y, 4.5, 0, Math.PI * 2);
-  ctx.fillStyle = '#ffffff';
-  ctx.fill();
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 1.2;
-  ctx.stroke();
+    // Ballon
+    ctx.beginPath();
+    ctx.arc(ballon.x, ballon.y, 5.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  // Projecteurs lumineux d'angle
+  if (stadeVide) {
+    const grad = ctx.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, 320);
+    grad.addColorStop(0, 'rgba(255,255,255,0.22)');
+    grad.addColorStop(1, 'rgba(2,6,23,0.45)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  ctx.restore();
+
+  // 7. MINI-CARTE RADAR EN BAS AU CENTRE
+  if (!stadeVide) {
+    const mw = 110, mh = 62;
+    const mx = (w - mw) / 2, my = h - mh - 6;
+    ctx.fillStyle = 'rgba(2,6,23,0.78)';
+    ctx.fillRect(mx, my, mw, mh);
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(mx, my, mw, mh);
+
+    equipeA.forEach(j => {
+      ctx.fillStyle = tenueA.principal;
+      ctx.fillRect(mx + (j.x / w) * mw - 1.5, my + (j.y / h) * mh - 1.5, 3, 3);
+    });
+    equipeB.forEach(j => {
+      ctx.fillStyle = tenueB.principal;
+      ctx.fillRect(mx + (j.x / w) * mw - 1.5, my + (j.y / h) * mh - 1.5, 3, 3);
+    });
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(mx + (ballon.x / w) * mw - 1.5, my + (ballon.y / h) * mh - 1.5, 3, 3);
+  }
 }
 
 // =========================================================
-// 7. JOYSTICK TACTILE & PLEIN ÉCRAN IMMERSIF HORIZONTAL
+// 6. JOYSTICK TACTILE & PLEIN ÉCRAN HORIZONTAL IMMERSIF
 // =========================================================
 function initJoystick() {
   const zone = document.getElementById('joy-zone');
@@ -893,15 +1015,13 @@ function initJoystick() {
 
   const gererMouvement = (clientX, clientY) => {
     if (gameState !== 'playing') return;
-
     const rect = zone.getBoundingClientRect();
     const centerX = rect.left + rect.width / 2;
     const centerY = rect.top + rect.height / 2;
     let dx = clientX - centerX;
     let dy = clientY - centerY;
     const dist = Math.hypot(dx, dy);
-    const maxDist = 32;
-
+    const maxDist = 30;
     if (dist > maxDist) {
       dx = (dx / dist) * maxDist;
       dy = (dy / dist) * maxDist;
@@ -929,12 +1049,15 @@ function initJoystick() {
 function togglePleinEcran() {
   const container = document.getElementById('game-container');
   const btnExit = document.getElementById('btn-exit-fs');
-  const canvas = document.getElementById('stade');
   const comm = document.getElementById('commentaire');
+  const controls = document.getElementById('controls-bar');
   if (!container) return;
 
   const estPleinEcran = container.classList.toggle('fullscreen-mode');
   if (estPleinEcran) {
+    if (container.requestFullscreen) container.requestFullscreen().catch(() => {});
+    if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
+
     container.style.position = 'fixed';
     container.style.inset = '0';
     container.style.width = '100vw';
@@ -944,38 +1067,35 @@ function togglePleinEcran() {
     container.style.display = 'flex';
     container.style.flexDirection = 'column';
     container.style.justifyContent = 'space-between';
-    container.style.padding = '4px';
+
     if (comm) comm.style.display = 'none';
-    if (canvas) {
-      canvas.style.height = '76vh';
-      canvas.style.width = 'auto';
-      canvas.style.margin = '0 auto';
+    if (controls) {
+      controls.style.position = 'fixed';
+      controls.style.bottom = '8px';
+      controls.style.left = '10px';
+      controls.style.right = '10px';
+      controls.style.background = 'transparent';
+      controls.style.pointerEvents = 'auto';
     }
-    if (btnExit) {
-      btnExit.classList.remove('hidden');
-      btnExit.style.position = 'fixed';
-      btnExit.style.top = '8px';
-      btnExit.style.right = '8px';
-      btnExit.style.zIndex = '100000';
-    }
-    if (screen.orientation && screen.orientation.lock) {
-      screen.orientation.lock('landscape').catch(() => {});
-    }
+    if (btnExit) btnExit.classList.remove('hidden');
   } else {
-    container.style = '';
-    if (comm) comm.style.display = '';
-    if (canvas) canvas.style = '';
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    if (screen.orientation && screen.orientation.unlock) { try { screen.orientation.unlock(); } catch (e) {} }
+    container.style = 'position:relative;background:#020617;border-radius:10px;overflow:hidden';
+    if (comm) comm.style.display = 'block';
+    if (controls) controls.style = 'display:flex;justify-content:space-between;align-items:center;padding:8px 14px;background:rgba(15,23,42,0.92)';
     if (btnExit) btnExit.classList.add('hidden');
-    if (screen.orientation && screen.orientation.unlock) {
-      try { screen.orientation.unlock(); } catch (e) {}
-    }
   }
 }
 
 // =========================================================
-// 8. INSCRIPTIONS TOURNOIS (COUPE 8 & MONDIAL), TENUES & CLUB
+// 7. COUPE EXPRESS, TOURNOIS, TENUES & CLUB
 // =========================================================
-  function ouvrirInscriptionTournoi(nomTournoi) {
+function rejoindreCoupeExpress() {
+  ouvrirInscriptionTournoi('Coupe 8 Express');
+}
+
+function ouvrirInscriptionTournoi(nomTournoi) {
   tournoiSelectionne = nomTournoi;
   const modal = document.getElementById('modal-inscription');
   const titre = document.getElementById('modal-tournoi-titre');
@@ -986,34 +1106,26 @@ function togglePleinEcran() {
 }
 
 function fermerInscriptionTournoi() {
-  const modal = document.getElementById('modal-inscription');
-  if (modal) modal.classList.add('hidden');
+  document.getElementById('modal-inscription')?.classList.add('hidden');
 }
 
 function validerInscriptionTournoi() {
   const club = document.getElementById('in-club-tournoi')?.value.trim();
   const cap = document.getElementById('in-capitaine-tournoi')?.value.trim();
-  if (!club) {
-    alert("Veuillez entrer le nom officiel de votre club.");
-    return;
-  }
+  if (!club) { alert("Veuillez entrer le nom officiel de votre club."); return; }
 
   executerPaiementPi(0.50, `Inscription ${tournoiSelectionne} (${club})`, async () => {
     if (window.db && window.firestoreTools) {
       try {
         const { collection, addDoc } = window.firestoreTools;
         await addDoc(collection(window.db, "inscriptions_tournois"), {
-          tournoi: tournoiSelectionne,
-          club: club,
-          capitaine: cap || "Capitaine Pi",
-          date: Date.now()
+          tournoi: tournoiSelectionne, club, capitaine: cap || "Capitaine Pi", date: Date.now()
         });
       } catch (e) {}
     }
-
     fermerInscriptionTournoi();
-    alert(`✅ Félicitations ! Le club "${club}" est officiellement inscrit à : ${tournoiSelectionne}.`);
-    demarrerMatchLive("Adversaire " + tournoiSelectionne, tournoiSelectionne.toUpperCase());
+    alert(`✅ Club "${club}" inscrit avec succès à : ${tournoiSelectionne} !`);
+    preparerAvantMatch("Adversaire " + tournoiSelectionne, tournoiSelectionne.toUpperCase());
   });
 }
 
@@ -1028,19 +1140,24 @@ function changerSallePays() {
   const select = document.getElementById('select-pays-mondial');
   const liste = document.getElementById('liste-equipes-pays');
   if (!select || !liste) return;
-
   const salle = sallesPays[select.value];
   if (!salle) return;
-  liste.innerHTML = salle.equipes.map(eq => `<div style="padding:4px 0;font-size:12px">🛡️ ${eq}</div>`).join('');
+  liste.innerHTML = salle.equipes.map(eq => `<div style="padding:4px 0;font-size:12px">${salle.drapeau} ${eq}</div>`).join('');
 }
 
-function choisirTenue(couleurA, couleurB) {
-  tenueA.principal = couleurA;
-  tenueB.principal = couleurB;
+function appliquerCouleursTenuesUI() {
   const dotA = document.getElementById('dot-team-a');
   const dotB = document.getElementById('dot-team-b');
-  if (dotA) dotA.style.background = couleurA;
-  if (dotB) dotB.style.background = couleurB;
-  dessinerStadeUltraRealiste();
-  alert("👕 Tenues mises à jour !");
+  if (dotA) dotA.style.background = tenueA.principal;
+  if (dotB) dotB.style.background = tenueB.principal;
+}
+
+function choisirTenue(maillotA, shortA, maillotB, shortB) {
+  tenueA = { principal: maillotA, secondaire: shortA || '#1e293b' };
+  tenueB = { principal: maillotB || '#0284c7', secondaire: shortB || '#ffffff' };
+  localStorage.setItem('pfc_tenueA', JSON.stringify(tenueA));
+  localStorage.setItem('pfc_tenueB', JSON.stringify(tenueB));
+  appliquerCouleursTenuesUI();
+  dessinerStadeUltraRealiste(false);
+  alert("👕 Tenues mises à jour et appliquées sur le terrain !");
 }
