@@ -156,6 +156,12 @@
     </div>
 
     <div id="game-container" class="game-arena" style="position:relative;background:#020617;border-radius:10px;overflow:hidden">
+      <!-- ALERTE ROTATION HORIZONTALE OBLIGATOIRE -->
+      <div id="rotate-overlay" class="hidden" style="position:fixed;inset:0;background:rgba(2,6,23,0.96);z-index:200000;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;color:#fff">
+        <div style="font-size:42px;margin-bottom:12px">📱🔄</div>
+        <div style="font-size:16px;font-weight:900;color:#fbbf24">TOURNEZ VOTRE TÉLÉPHONE À L'HORIZONTALE</div>
+        <div style="font-size:12px;color:#cbd5e1;margin-top:6px">Le match 11 vs 11 s'affiche en grand format paysage pour un contrôle optimal.</div>
+      </div>
       <!-- BOUTON QUITTER PLEIN ÉCRAN -->
       <button type="button" class="hidden" id="btn-exit-fs" onclick="togglePleinEcran()" style="position:fixed;top:8px;right:8px;z-index:100005;background:#ef4444;color:#fff;border:none;border-radius:6px;padding:6px 10px;font-weight:900;font-size:11px">✕ Quitter</button>
 
@@ -319,6 +325,6 @@
     window.firestoreTools = { collection, addDoc, getDocs, onSnapshot, query, orderBy, doc, updateDoc };
   </script>
 
-  <script src="game.js?v=10"></script>
+  <script src="game.js?v=11"></script>
 </body>
         </html>
