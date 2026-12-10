@@ -1434,4 +1434,30 @@ function choisirTenue(maillotA, shortA, maillotB, shortB) {
     
     console.log("Mode Entraînement Solo 11 vs 11 lancé");
             }
+    function creerDefi() {
+    // 1. Vérifie si le joueur est connecté à Pi
+    if(!Pi || !Pi.currentUser) {
+        alert("Connecte-toi avec Pi pour créer un défi");
+        return;
+    }
+    
+    // 2. Ouvre la fenêtre de paiement Pi de 1 Pi pour créer le défi
+    const paymentData = {
+        amount: 1,
+        memo: "Creation defi Football Clash",
+        metadata: { type: "creerDefi" }
+    };
+
+    Pi.createPayment(paymentData, {
+        onReadyForServerApproval: (paymentId) => {
+            console.log("Défi créé, paymentId:", paymentId);
+            // Ici tu envoies paymentId à ton serveur pour enregistrer le défi
+        },
+        onReadyForServerCompletion: (paymentId, txid) => {},
+        onCancel: () => { alert("Défi annulé"); },
+        onError: (error) => { console.error(error); }
+    });
+    
+    console.log("Ouverture création de défi Pi");
+}
     
