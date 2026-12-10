@@ -589,7 +589,6 @@ function boucleJeu() {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(mx + (ballon.x / w) * mw - 1.5, my + (ballon.y / h) * mh - 1.5, 3, 3);
   }
-}
 
 // =========================================================
 // 6. JOYSTICK TACTILE & PLEIN ÉCRAN PAYSAGE OBLIGATOIRE
