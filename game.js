@@ -713,13 +713,23 @@ function mettreAJourPhysique() {
     }
   });
 
-  // Caméra dynamique : zoom progressif près des surfaces de réparation
+// Caméra dynamique accrochée à l'action et STRICTEMENT limitée aux bords du stade
   const procheBut = ballon.x > 460 || ballon.x < 180;
-  const cibleZoom = procheBut ? 1.24 : 1.0;
-  cameraZoom += (cibleZoom - cameraZoom) * 0.06;
-  cameraFocus.x += (ballon.x - cameraFocus.x) * 0.08;
-  cameraFocus.y += (ballon.y - cameraFocus.y) * 0.08;
-                             }
+  const cibleZoom = procheBut ? 1.22 : 1.0;
+  cameraZoom += (cibleZoom - cameraZoom) * 0.08;
+
+  const cibleX = (ballon.x + joueurActif.x) / 2;
+  const cibleY = (ballon.y + joueurActif.y) / 2;
+  cameraFocus.x += (cibleX - cameraFocus.x) * 0.12;
+  cameraFocus.y += (cibleY - cameraFocus.y) * 0.12;
+
+  // Blocage strict de la caméra pour ne JAMAIS afficher de bandes noires ni couper les buts
+  const halfW = (640 / 2) / cameraZoom;
+  const halfH = (360 / 2) / cameraZoom;
+  cameraFocus.x = Math.max(halfW, Math.min(640 - halfW, cameraFocus.x));
+  cameraFocus.y = Math.max(halfH, Math.min(360 - halfH, cameraFocus.y));
+}
+
 function actionPasse() {
   if (!matchEnCours || gameState !== 'playing') return;
   const porteur = equipeA.find(j => j.actif) || equipeA[9];
@@ -728,8 +738,8 @@ function actionPasse() {
   let cible = equipeA.find(j => j !== porteur && j.x > porteur.x) || equipeA[8];
   const angle = Math.atan2(cible.y - porteur.y, cible.x - porteur.x);
   ballon.porteur = null;
-  ballon.vx = Math.cos(angle) * 10;
-  ballon.vy = Math.sin(angle) * 10;
+  ballon.vx = Math.cos(angle) * 10.5;
+  ballon.vy = Math.sin(angle) * 10.5;
   jouerSonStade('frappe');
   const comm = document.getElementById('commentaire');
   if (comm) comm.textContent = "👟 Belle passe vers l'avant !";
@@ -741,9 +751,10 @@ function actionTacle() {
   const angle = Math.atan2(ballon.y - joueurActif.y, ballon.x - joueurActif.x);
   joueurActif.x += Math.cos(angle) * 24;
   joueurActif.y += Math.sin(angle) * 24;
+  joueurActif.pas += 1.5;
   jouerSonStade('frappe');
 
-  if (Math.hypot(ballon.x - joueurActif.x, ballon.y - joueurActif.y) < 30) {
+  if (Math.hypot(ballon.x - joueurActif.x, ballon.y - joueurActif.y) < 32) {
     ballon.porteur = joueurActif;
     ballon.vx = 0;
     ballon.vy = 0;
@@ -760,8 +771,8 @@ function actionTir() {
   const cibleY = 148 + Math.random() * 64;
   const angle = Math.atan2(cibleY - porteur.y, 610 - porteur.x);
   ballon.porteur = null;
-  ballon.vx = Math.cos(angle) * 13.5;
-  ballon.vy = Math.sin(angle) * 13.5;
+  ballon.vx = Math.cos(angle) * 14;
+  ballon.vy = Math.sin(angle) * 14;
   jouerSonStade('frappe');
   const comm = document.getElementById('commentaire');
   if (comm) comm.textContent = "🔥 Frappe puissante au but !";
@@ -789,77 +800,106 @@ function majScoreboard() {
 }
 
 // =========================================================
-// 5. RENDU 2D : GRANDS JOUEURS, FOULE, PUBS LED, ARBITRES & RADAR
+// 5. RENDU 2D : ANIMATION HUMAINE, IDENTIFICATION & STADE
 // =========================================================
-function dessinerJoueurHumain(ctx, j, couleurMaillot, couleurShort, estActif, aLeBallon) {
+function dessinerJoueurHumain(ctx, j, couleurMaillot, couleurShort, estActif, aLeBallon, estMonEquipe) {
   const x = j.x;
   const y = j.y;
-  const bal = Math.sin(j.pas || 0) * 4;
+  const t = (j.pas || 0) + Date.now() * 0.008;
+  const jambeG = Math.sin(t) * 5;
+  const jambeD = Math.sin(t + Math.PI) * 5;
+  const rebond = Math.abs(Math.cos(t)) * 1.8;
 
-  // Indicateur triangulaire au-dessus du porteur de balle
+  // 1. Identification claire de MON ÉQUIPE et du JOUEUR CONTRÔLÉ
+  if (estActif) {
+    ctx.beginPath();
+    ctx.ellipse(x, y + 12, 16, 7, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+    ctx.fill();
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = 'bold 8px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('VOUS', x, y - 30);
+  } else if (estMonEquipe) {
+    // Petit marqueur vert sous chaque coéquipier pour les distinguer instantanément de l'IA
+    ctx.beginPath();
+    ctx.ellipse(x, y + 12, 11, 4.5, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(52, 211, 153, 0.8)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  // Flèche jaune au-dessus du porteur de balle
   if (aLeBallon) {
     ctx.fillStyle = '#fde047';
     ctx.beginPath();
-    ctx.moveTo(x, y - 28);
-    ctx.lineTo(x - 6, y - 36);
-    ctx.lineTo(x + 6, y - 36);
+    ctx.moveTo(x, y - 36);
+    ctx.lineTo(x - 6, y - 44);
+    ctx.lineTo(x + 6, y - 44);
     ctx.closePath();
     ctx.fill();
   }
 
-  // Cercle lumineux sous le joueur contrôlé
-  if (estActif) {
-    ctx.beginPath();
-    ctx.ellipse(x, y + 12, 14, 6, 0, 0, Math.PI * 2);
-    ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
-  }
-
-  // Ombre au sol
+  // 2. Ombre au sol
   ctx.beginPath();
-  ctx.ellipse(x, y + 11, 10, 4, 0, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(0,0,0,0.4)';
+  ctx.ellipse(x, y + 12, 10, 4, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
   ctx.fill();
 
-  // Jambes & Crampons
+  // 3. Jambes & Crampons articulés en mouvement
   ctx.strokeStyle = j.peau || '#8d5524';
   ctx.lineWidth = 3.5;
   ctx.beginPath();
-  ctx.moveTo(x - 4, y + 2);
-  ctx.lineTo(x - 4 - bal * 0.5, y + 11);
-  ctx.moveTo(x + 4, y + 2);
-  ctx.lineTo(x + 4 + bal * 0.5, y + 11);
+  ctx.moveTo(x - 4, y + 1 - rebond);
+  ctx.lineTo(x - 4 + jambeG * 0.6, y + 11);
+  ctx.moveTo(x + 4, y + 1 - rebond);
+  ctx.lineTo(x + 4 + jambeD * 0.6, y + 11);
   ctx.stroke();
 
-  // Short
+  // Chaussures / Crampons
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(x - 6 + jambeG * 0.6, y + 10, 4, 3);
+  ctx.fillRect(x + 2 + jambeD * 0.6, y + 10, 4, 3);
+
+  // 4. Short
   ctx.fillStyle = couleurShort;
-  ctx.fillRect(x - 7, y - 2, 14, 6);
+  ctx.fillRect(x - 7, y - 3 - rebond, 14, 6);
 
-  // Maillot grand format
+  // 5. Buste / Maillot avec numéro
   ctx.fillStyle = j.role === 'GK' ? '#10b981' : couleurMaillot;
-  ctx.fillRect(x - 8, y - 14, 16, 12);
-  ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+  ctx.fillRect(x - 8, y - 15 - rebond, 16, 12);
+  ctx.strokeStyle = 'rgba(255,255,255,0.8)';
   ctx.lineWidth = 1;
-  ctx.strokeRect(x - 8, y - 14, 16, 12);
+  ctx.strokeRect(x - 8, y - 15 - rebond, 16, 12);
 
-  // Bras
+  if (j.num) {
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 7px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(j.num, x, y - 6 - rebond);
+  }
+
+  // 6. Bras articulés qui balancent en courant
   ctx.strokeStyle = j.peau || '#8d5524';
   ctx.lineWidth = 2.8;
   ctx.beginPath();
-  ctx.moveTo(x - 8, y - 12);
-  ctx.lineTo(x - 11, y - 3 + bal * 0.6);
-  ctx.moveTo(x + 8, y - 12);
-  ctx.lineTo(x + 11, y - 3 - bal * 0.6);
+  ctx.moveTo(x - 8, y - 13 - rebond);
+  ctx.lineTo(x - 12 - jambeG * 0.5, y - 4 - rebond);
+  ctx.moveTo(x + 8, y - 13 - rebond);
+  ctx.lineTo(x + 12 - jambeD * 0.5, y - 4 - rebond);
   ctx.stroke();
 
-  // Tête & Cheveux
+  // 7. Tête & Cheveux
   ctx.beginPath();
-  ctx.arc(x, y - 19, 5.5, 0, Math.PI * 2);
+  ctx.arc(x, y - 20 - rebond, 5.5, 0, Math.PI * 2);
   ctx.fillStyle = j.peau || '#8d5524';
   ctx.fill();
   ctx.beginPath();
-  ctx.arc(x, y - 20.5, 5.2, Math.PI, Math.PI * 2);
+  ctx.arc(x, y - 21.5 - rebond, 5.2, Math.PI, Math.PI * 2);
   ctx.fillStyle = '#0f172a';
   ctx.fill();
 }
@@ -872,18 +912,22 @@ function dessinerStadeUltraRealiste(stadeVide = false) {
   const h = canvas.height;
 
   ctx.save();
-  // Caméra dynamique (Zoom près des buts)
+  // Caméra verrouillée aux limites du terrain (0 à w, 0 à h)
   if (!stadeVide && cameraZoom > 1.01) {
+    const halfW = (w / 2) / cameraZoom;
+    const halfH = (h / 2) / cameraZoom;
+    const fx = Math.max(halfW, Math.min(w - halfW, cameraFocus.x));
+    const fy = Math.max(halfH, Math.min(h - halfH, cameraFocus.y));
+
     ctx.translate(w / 2, h / 2);
     ctx.scale(cameraZoom, cameraZoom);
-    ctx.translate(-cameraFocus.x, -cameraFocus.y);
+    ctx.translate(-fx, -fy);
   }
 
-  // 1. Tribunes & Banderoles supporters
+  // 1. Tribunes & Banderoles
   ctx.fillStyle = '#0f172a';
   ctx.fillRect(0, 0, w, h);
 
-  // Banderoles colorées haut & bas
   ctx.fillStyle = '#b91c1c';
   ctx.fillRect(40, 14, 180, 6);
   ctx.fillStyle = '#1d4ed8';
@@ -891,7 +935,7 @@ function dessinerStadeUltraRealiste(stadeVide = false) {
   ctx.fillStyle = '#f59e0b';
   ctx.fillRect(180, h - 20, 280, 6);
 
-  // 2. Public animé dans les tribunes (sauf si stade vide)
+  // 2. Public animé
   if (!stadeVide) {
     const couleursFoule = ['#f59e0b', '#38bdf8', '#ef4444', '#10b981', '#ffffff', '#a855f7'];
     const saut = Math.sin(Date.now() / 160) * 2;
@@ -910,6 +954,7 @@ function dessinerStadeUltraRealiste(stadeVide = false) {
   ctx.fillRect(28, h - 30, w - 56, 9);
   ctx.fillStyle = '#fbbf24';
   ctx.font = 'bold 8px sans-serif';
+  ctx.textAlign = 'left';
   const pubTexte = "⚽ PI NETWORK • PI FOOTBALL CLASH • TOURNOI MONDIAL 80% • FAIR-PLAY • ";
   ctx.fillText(pubTexte + pubTexte, 30 - (pubOffset % 260), 28);
   ctx.fillText(pubTexte + pubTexte, 30 - (pubOffset % 260), h - 23);
@@ -934,11 +979,9 @@ function dessinerStadeUltraRealiste(stadeVide = false) {
   ctx.arc(w / 2, h / 2, 42, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Surfaces de réparation gauche et droite
   ctx.strokeRect(px + 4, h / 2 - 75, 78, 150);
   ctx.strokeRect(px + pw - 82, h / 2 - 75, 78, 150);
 
-  // Cages de buts
   ctx.fillStyle = 'rgba(255,255,255,0.35)';
   ctx.fillRect(px - 6, h / 2 - 45, 10, 90);
   ctx.fillRect(px + pw - 4, h / 2 - 45, 10, 90);
@@ -946,17 +989,15 @@ function dessinerStadeUltraRealiste(stadeVide = false) {
   ctx.strokeRect(px - 6, h / 2 - 45, 10, 90);
   ctx.strokeRect(px + pw - 4, h / 2 - 45, 10, 90);
 
-  // 6. Arbitre central + 2 Arbitres de touche avec drapeau jaune
+  // 6. Arbitres & 22 joueurs animés
   if (!stadeVide) {
-    dessinerJoueurHumain(ctx, { x: w / 2, y: 120, pas: 0, peau: '#e0ac69' }, '#111827', '#111827', false, false);
-    dessinerJoueurHumain(ctx, { x: Math.min(w / 2, ballon.x), y: 26, pas: 0, peau: '#e0ac69' }, '#facc15', '#111827', false, false);
-    dessinerJoueurHumain(ctx, { x: Math.max(w / 2, ballon.x), y: h - 22, pas: 0, peau: '#e0ac69' }, '#facc15', '#111827', false, false);
+    dessinerJoueurHumain(ctx, { x: w / 2, y: 120, pas: 0, peau: '#e0ac69' }, '#111827', '#111827', false, false, false);
+    dessinerJoueurHumain(ctx, { x: Math.min(w / 2, ballon.x), y: 26, pas: 0, peau: '#e0ac69' }, '#facc15', '#111827', false, false, false);
+    dessinerJoueurHumain(ctx, { x: Math.max(w / 2, ballon.x), y: h - 22, pas: 0, peau: '#e0ac69' }, '#facc15', '#111827', false, false, false);
 
-    // 22 joueurs sur le terrain
-    equipeA.forEach(j => dessinerJoueurHumain(ctx, j, tenueA.principal, tenueA.secondaire, j.actif, ballon.porteur === j));
-    equipeB.forEach(j => dessinerJoueurHumain(ctx, j, tenueB.principal, tenueB.secondaire, false, ballon.porteur === j));
+    equipeA.forEach(j => dessinerJoueurHumain(ctx, j, tenueA.principal, tenueA.secondaire, j.actif, ballon.porteur === j, true));
+    equipeB.forEach(j => dessinerJoueurHumain(ctx, j, tenueB.principal, tenueB.secondaire, false, ballon.porteur === j, false));
 
-    // Ballon
     ctx.beginPath();
     ctx.arc(ballon.x, ballon.y, 5.5, 0, Math.PI * 2);
     ctx.fillStyle = '#ffffff';
@@ -966,7 +1007,6 @@ function dessinerStadeUltraRealiste(stadeVide = false) {
     ctx.stroke();
   }
 
-  // Projecteurs lumineux d'angle
   if (stadeVide) {
     const grad = ctx.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, 320);
     grad.addColorStop(0, 'rgba(255,255,255,0.22)');
@@ -1001,8 +1041,28 @@ function dessinerStadeUltraRealiste(stadeVide = false) {
 }
 
 // =========================================================
-// 6. JOYSTICK TACTILE & PLEIN ÉCRAN HORIZONTAL IMMERSIF
+// 6. JOYSTICK TACTILE & PLEIN ÉCRAN PAYSAGE OBLIGATOIRE
 // =========================================================
+function verifierOrientationPaysage() {
+  const overlay = document.getElementById('rotate-overlay');
+  const container = document.getElementById('game-container');
+  if (!overlay || !container) return;
+
+  const estPleinEcran = container.classList.contains('fullscreen-mode');
+  const estPortrait = window.innerHeight > window.innerWidth;
+
+  if (estPleinEcran && estPortrait) {
+    overlay.style.display = 'flex';
+    overlay.classList.remove('hidden');
+  } else {
+    overlay.style.display = 'none';
+    overlay.classList.add('hidden');
+  }
+}
+
+window.addEventListener('resize', verifierOrientationPaysage);
+window.addEventListener('orientationchange', verifierOrientationPaysage);
+
 function initJoystick() {
   const zone = document.getElementById('joy-zone');
   const knob = document.getElementById('joy-knob');
@@ -1051,6 +1111,7 @@ function togglePleinEcran() {
   const btnExit = document.getElementById('btn-exit-fs');
   const comm = document.getElementById('commentaire');
   const controls = document.getElementById('controls-bar');
+  const canvas = document.getElementById('stade');
   if (!container) return;
 
   const estPleinEcran = container.classList.toggle('fullscreen-mode');
@@ -1068,25 +1129,32 @@ function togglePleinEcran() {
     container.style.flexDirection = 'column';
     container.style.justifyContent = 'space-between';
 
+    if (canvas) {
+      canvas.style.width = '100vw';
+      canvas.style.height = 'calc(100vh - 34px)';
+      canvas.style.maxHeight = 'none';
+      canvas.style.objectFit = 'contain';
+    }
     if (comm) comm.style.display = 'none';
     if (controls) {
       controls.style.position = 'fixed';
-      controls.style.bottom = '8px';
-      controls.style.left = '10px';
-      controls.style.right = '10px';
+      controls.style.bottom = '10px';
+      controls.style.left = '14px';
+      controls.style.right = '14px';
       controls.style.background = 'transparent';
-      controls.style.pointerEvents = 'auto';
     }
     if (btnExit) btnExit.classList.remove('hidden');
   } else {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     if (screen.orientation && screen.orientation.unlock) { try { screen.orientation.unlock(); } catch (e) {} }
     container.style = 'position:relative;background:#020617;border-radius:10px;overflow:hidden';
+    if (canvas) canvas.style = 'width:100%;max-height:74vh;display:block';
     if (comm) comm.style.display = 'block';
     if (controls) controls.style = 'display:flex;justify-content:space-between;align-items:center;padding:8px 14px;background:rgba(15,23,42,0.92)';
     if (btnExit) btnExit.classList.add('hidden');
   }
-}
+  verifierOrientationPaysage();
+          }
 
 // =========================================================
 // 7. COUPE EXPRESS, TOURNOIS, TENUES & CLUB
