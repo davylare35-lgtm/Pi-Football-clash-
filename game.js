@@ -567,119 +567,13 @@ function boucleJeu() {
   dessinerStadeUltraRealiste(false);
   animFrameId = requestAnimationFrame(boucleJeu);
 }      
-
-// =========================================================
-// 6. JOYSTICK TACTILE & PLEIN ÉCRAN PAYSAGE OBLIGATOIRE
-// =========================================================
-function verifierOrientationPaysage() {
-  const overlay = document.getElementById('rotate-overlay');
-  const container = document.getElementById('game-container');
-  if (!overlay || !container) return;
-
-  const estPleinEcran = container.classList.contains('fullscreen-mode');
-  const estPortrait = window.innerHeight > window.innerWidth;
-
-  if (estPleinEcran && estPortrait) {
-    overlay.style.display = 'flex';
-    overlay.classList.remove('hidden');
-  } else {
-    overlay.style.display = 'none';
-    overlay.classList.add('hidden');
-  }
-}
-
-window.addEventListener('resize', verifierOrientationPaysage);
-window.addEventListener('orientationchange', verifierOrientationPaysage);
-
-function initJoystick() {
-  const zone = document.getElementById('joy-zone');
-  const knob = document.getElementById('joy-knob');
-  if (!zone || !knob) return;
-
-  const resetJoy = () => {
-    knob.style.transform = `translate(0px, 0px)`;
-    joyInput = { dx: 0, dy: 0, actif: false };
-  };
-
-  const gererMouvement = (clientX, clientY) => {
-    if (gameState !== 'playing') return;
-    const rect = zone.getBoundingClientRect();
-    const centerX = rect.left + rect.width / 2;
-    const centerY = rect.top + rect.height / 2;
-    let dx = clientX - centerX;
-    let dy = clientY - centerY;
-    const dist = Math.hypot(dx, dy);
-    const maxDist = 30;
-    if (dist > maxDist) {
-      dx = (dx / dist) * maxDist;
-      dy = (dy / dist) * maxDist;
-    }
-    knob.style.transform = `translate(${dx}px, ${dy}px)`;
-    joyInput = { dx: dx / maxDist, dy: dy / maxDist, actif: true };
-  };
-
-  zone.addEventListener('touchstart', (e) => {
-    e.preventDefault();
-    if (e.touches && e.touches[0]) gererMouvement(e.touches[0].clientX, e.touches[0].clientY);
-  }, { passive: false });
-
-  zone.addEventListener('touchmove', (e) => {
-    e.preventDefault();
-    if (e.touches && e.touches[0]) gererMouvement(e.touches[0].clientX, e.touches[0].clientY);
-  }, { passive: false });
-
-  zone.addEventListener('touchend', resetJoy);
-  zone.addEventListener('mousedown', (e) => gererMouvement(e.clientX, e.clientY));
-  window.addEventListener('mousemove', (e) => { if (joyInput.actif) gererMouvement(e.clientX, e.clientY); });
-  window.addEventListener('mouseup', resetJoy);
-}
-
-function togglePleinEcran() {
-  const container = document.getElementById('game-container');
-  const btnExit = document.getElementById('btn-exit-fs');
-  const comm = document.getElementById('commentaire');
-  const controls = document.getElementById('controls-bar');
-  const canvas = document.getElementById('stade');
-  if (!container) return;
-
-  const estPleinEcran = container.classList.toggle('fullscreen-mode');
-  if (estPleinEcran) {
-    if (container.requestFullscreen) container.requestFullscreen().catch(() => {});
-    if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
-
-    container.style.position = 'fixed';
-    container.style.inset = '0';
-    container.style.width = '100vw';
-    container.style.height = '100vh';
-    container.style.zIndex = '99999';
-    container.style.background = '#020617';
-    container.style.display = 'flex';
-    container.style.flexDirection = 'column';
-    container.style.justifyContent = 'space-between';
-
-    if (canvas) {
-      canvas.style.width = '100vw';
-      canvas.style.height = 'calc(100vh - 34px)';
-      canvas.style.maxHeight = 'none';
-      canvas.style.objectFit = 'contain';
-    }
-    if (comm) comm.style.display = 'none';
-    function mettreAJourPhysique() {
+function mettreAJourPhysique() {
   pubOffset = (pubOffset + 1.2) % 640;
 
-  // 1. SORTIE DU TUNNEL EN LIGNE
   if (gameState === 'walkout') {
     cineTimer--;
-    equipeA.forEach((j, i) => {
-      j.x += ((190 + i * 11) - j.x) * 0.08;
-      j.y += (165 - j.y) * 0.08;
-      j.pas += 0.3;
-    });
-    equipeB.forEach((j, i) => {
-      j.x += ((190 + i * 11) - j.x) * 0.08;
-      j.y += (195 - j.y) * 0.08;
-      j.pas += 0.3;
-    });
+    equipeA.forEach((j, i) => { j.x += ((190 + i * 11) - j.x) * 0.08; j.y += (165 - j.y) * 0.08; j.pas += 0.3; });
+    equipeB.forEach((j, i) => { j.x += ((190 + i * 11) - j.x) * 0.08; j.y += (195 - j.y) * 0.08; j.pas += 0.3; });
     if (cineTimer <= 0) {
       gameState = 'handshake';
       cineTimer = 60;
@@ -689,19 +583,10 @@ function togglePleinEcran() {
     return;
   }
 
-  // 2. POIGNÉE DE MAINS & PLACEMENT SUR LE TERRAIN
   if (gameState === 'handshake') {
     cineTimer--;
-    equipeA.forEach(j => {
-      j.x += (j.baseX - j.x) * 0.1;
-      j.y += (j.baseY - j.y) * 0.1;
-      j.pas += 0.25;
-    });
-    equipeB.forEach(j => {
-      j.x += (j.baseX - j.x) * 0.1;
-      j.y += (j.baseY - j.y) * 0.1;
-      j.pas += 0.25;
-    });
+    equipeA.forEach(j => { j.x += (j.baseX - j.x) * 0.1; j.y += (j.baseY - j.y) * 0.1; j.pas += 0.25; });
+    equipeB.forEach(j => { j.x += (j.baseX - j.x) * 0.1; j.y += (j.baseY - j.y) * 0.1; j.pas += 0.25; });
     if (cineTimer <= 0) {
       gameState = 'playing';
       jouerSonStade('sifflet');
@@ -712,11 +597,9 @@ function togglePleinEcran() {
     return;
   }
 
-  // 3. JEU EN COURS : FLUIDITÉ, LIMITES DU TERRAIN & LUTTE POUR LE BALLON
   const vitesseJoueur = 3.2 * (clubEndurance / 70);
   let joueurActif = equipeA.find(j => j.actif) || equipeA[9];
 
-  // Sélection automatique du coéquipier le plus proche si le ballon est libre
   if (!ballon.porteur || !equipeA.includes(ballon.porteur)) {
     let plusProche = equipeA[9];
     let minDist = 9999;
@@ -730,14 +613,12 @@ function togglePleinEcran() {
     joueurActif = plusProche;
   }
 
-  // Déplacement fluide avec joystick + blocage strict aux lignes du terrain (38..602, 38..322)
   if (joyInput.actif && joueurActif) {
     joueurActif.x = Math.max(38, Math.min(602, joueurActif.x + joyInput.dx * vitesseJoueur));
     joueurActif.y = Math.max(38, Math.min(322, joueurActif.y + joyInput.dy * vitesseJoueur));
     joueurActif.pas += 0.42;
   }
 
-  // Mouvement intelligent des coéquipiers A (restent strictement dans le terrain)
   equipeA.forEach(j => {
     if (j.actif) return;
     if (j.role === 'GK') {
@@ -747,13 +628,10 @@ function togglePleinEcran() {
       const distBallon = Math.hypot(ballon.x - j.x, ballon.y - j.y);
       let cibleX = j.baseX + (ballon.x - 320) * 0.35;
       let cibleY = j.baseY + (ballon.y - 180) * 0.25;
-
-      // Si l'adversaire a le ballon et passe à proximité, le coéquipier presse
       if (ballon.porteur && equipeB.includes(ballon.porteur) && distBallon < 110) {
         cibleX = ballon.x;
         cibleY = ballon.y;
       }
-
       j.x += (cibleX - j.x) * 0.045;
       j.y += (cibleY - j.y) * 0.045;
       j.x = Math.max(40, Math.min(600, j.x));
@@ -762,7 +640,6 @@ function togglePleinEcran() {
     }
   });
 
-  // Adversaires B : Les 2 joueurs les plus proches poursuivent et luttent pour le ballon
   const ordonnesB = [...equipeB].filter(j => j.role !== 'GK').sort((a, b) =>
     Math.hypot(ballon.x - a.x, ballon.y - a.y) - Math.hypot(ballon.x - b.x, ballon.y - b.y)
   );
@@ -788,22 +665,20 @@ function togglePleinEcran() {
     j.y = Math.max(40, Math.min(320, j.y));
   });
 
-  // Gestion du ballon aux pieds ou en course
   if (ballon.porteur) {
     const dir = equipeA.includes(ballon.porteur) ? 1 : -1;
     ballon.x = ballon.porteur.x + dir * 12;
     ballon.y = ballon.porteur.y + 8;
 
-    // L'IA dribble, esquive et tire vers le but gauche
     if (equipeB.includes(ballon.porteur)) {
-      ballon.porteur.x = Math.max(45, ballon.porteur.x - 2.2);
-      ballon.porteur.y += (180 - ballon.porteur.y) * 0.03;
-      ballon.porteur.pas += 0.35;
-
-      if (ballon.porteur.x < 165 || Math.random() < 0.018) {
-        ballon.vx = -10.5;
-        ballon.vy = ((150 + Math.random() * 60) - ballon.y) * 0.06;
+      ballon.porteur.x -= 2.3;
+      ballon.porteur.y += Math.sin(Date.now() / 220) * 1.6;
+      ballon.porteur.pas += 0.38;
+      if (ballon.porteur.x < 145 && Math.random() < 0.045) {
+        const angle = Math.atan2(180 - ballon.y, 48 - ballon.x);
         ballon.porteur = null;
+        ballon.vx = Math.cos(angle) * 8.5;
+        ballon.vy = Math.sin(angle) * 8.5;
         jouerSonStade('frappe');
       }
     }
@@ -813,47 +688,94 @@ function togglePleinEcran() {
     ballon.vx *= 0.96;
     ballon.vy *= 0.96;
 
-    if (ballon.y < 36 || ballon.y > 324) ballon.vy *= -0.8;
+    if (ballon.y < 36 || ballon.y > 324) {
+      ballon.vy *= -0.8;
+      ballon.y = Math.max(36, Math.min(324, ballon.y));
+    }
 
-    // Buts à droite (Équipe A) et à gauche (Équipe B)
-    if (ballon.x >= 604 && ballon.y > 135 && ballon.y < 225) {
+    if (ballon.x > 602 && ballon.y > 135 && ballon.y < 225) {
       scoreA++;
-      signalerBut("⚽ BUUUUT POUR VOTRE CLUB !");
+      signalerBut("⚽ BUUUUT POUR MON CLUB !");
       return;
     }
-    if (ballon.x <= 36 && ballon.y > 135 && ballon.y < 225) {
+    if (ballon.x < 38 && ballon.y > 135 && ballon.y < 225) {
       scoreB++;
-      signalerBut("⚽ But de l'adversaire !");
+      signalerBut("⚽ BUT DE L'ADVERSAIRE !");
       return;
     }
-    if (ballon.x < 36 || ballon.x > 604) ballon.vx *= -0.8;
-  }
+    if (ballon.x < 36 || ballon.x > 604) {
+      ballon.vx *= -0.7;
+      ballon.x = Math.max(36, Math.min(604, ballon.x));
+    }
 
-  // Duel physique et lutte au contact pour arracher le ballon
-  [...equipeA, ...equipeB].forEach(j => {
-    if (j === ballon.porteur) return;
-    if (Math.hypot(ballon.x - j.x, ballon.y - j.y) < 16) {
-      if (!ballon.porteur || Math.random() < 0.18) {
+    [...equipeA, ...equipeB].forEach(j => {
+      if (Math.hypot(ballon.x - j.x, ballon.y - j.y) < 15) {
         ballon.porteur = j;
         ballon.vx = 0;
         ballon.vy = 0;
-        jouerSonStade('frappe');
-        if (equipeA.includes(j)) {
+        if (equipeA.includes(j) && j.role !== 'GK') {
           equipeA.forEach(p => p.actif = false);
           j.actif = true;
         }
       }
-    }
+    });
+  }
+}
+
+function actionTacle() {
+  if (!matchEnCours) return;
+  const joueur = equipeA.find(j => j.actif) || equipeA[9];
+  if (!joueur) return;
+  const dist = Math.hypot(ballon.x - joueur.x, ballon.y - joueur.y) || 1;
+  joueur.x = Math.max(38, Math.min(602, joueur.x + ((ballon.x - joueur.x) / dist) * 22));
+  joueur.y = Math.max(38, Math.min(322, joueur.y + ((ballon.y - joueur.y) / dist) * 22));
+  if (Math.hypot(ballon.x - joueur.x, ballon.y - joueur.y) < 28) {
+    ballon.porteur = joueur;
+    ballon.vx = 0;
+    ballon.vy = 0;
+    jouerSonStade('frappe');
+    const comm = document.getElementById('commentaire');
+    if (comm) comm.textContent = "🛡️ Tacle glissé propre ! Ballon récupéré !";
+  }
+}
+
+function actionPasse() {
+  if (!matchEnCours) return;
+  const joueur = equipeA.find(j => j.actif) || equipeA[9];
+  if (ballon.porteur !== joueur) { actionTacle(); return; }
+  let cible = null;
+  let minDist = 9999;
+  equipeA.forEach(j => {
+    if (j === joueur || j.role === 'GK') return;
+    const d = Math.hypot(j.x - joueur.x, j.y - joueur.y);
+    if (d < minDist) { minDist = d; cible = j; }
   });
+  if (cible) {
+    const angle = Math.atan2(cible.y - ballon.y, cible.x - ballon.x);
+    ballon.porteur = null;
+    ballon.vx = Math.cos(angle) * 7.8;
+    ballon.vy = Math.sin(angle) * 7.8;
+    equipeA.forEach(p => p.actif = false);
+    cible.actif = true;
+    jouerSonStade('frappe');
+    const comm = document.getElementById('commentaire');
+    if (comm) comm.textContent = "👟 Passe précise vers le coéquipier !";
+  }
+}
 
-  // Caméra verrouillée aux limites strictes du terrain
-  const procheBut = ballon.x > 460 || ballon.x < 180;
-  const cibleZoom = procheBut ? 1.18 : 1.0;
-  cameraZoom += (cibleZoom - cameraZoom) * 0.08;
-
-  const cibleX = (ballon.x + joueurActif.x) / 2;
-  const cibleY = (ballon.y + joueurActif.y) / 2;
-  cameraFocus.x += (cibleX - cameraFocus.x) * 0.12
+function actionTir() {
+  if (!matchEnCours) return;
+  const joueur = equipeA.find(j => j.actif) || equipeA[9];
+  if (ballon.porteur !== joueur) { actionTacle(); return; }
+  const cibleY = 180 + (Math.random() - 0.5) * 55;
+  const angle = Math.atan2(cibleY - ballon.y, 608 - ballon.x);
+  ballon.porteur = null;
+  ballon.vx = Math.cos(angle) * 10.5;
+  ballon.vy = Math.sin(angle) * 10.5;
+  jouerSonStade('frappe');
+  const comm = document.getElementById('commentaire');
+  if (comm) comm.textContent = "🔥 Frappe puissante au but !";
+                                 }
 function signalerBut(texte) {
   jouerSonStade('but');
   majScoreboard();
@@ -1326,3 +1248,78 @@ function choisirTenue(maillotA, shortA, maillotB, shortB) {
   dessinerStadeUltraRealiste(false);
   alert("👕 Tenues mises à jour et appliquées sur le terrain !");
 }
+function fermerModalInscription() {
+  document.getElementById('modal-inscription')?.classList.add('hidden');
+}
+
+function validerInscriptionTournoi() {
+  const club = document.getElementById('in-club-tournoi')?.value.trim();
+  const cap = document.getElementById('in-capitaine-tournoi')?.value.trim();
+  if (!club) { alert("Entrez le nom officiel de votre club."); return; }
+  executerPaiementPi(0.50, `Inscription ${tournoiSelectionne} (${club})`, () => {
+    fermerModalInscription();
+    alert(`✅ Inscription confirmée pour ${club} (${cap || 'Capitaine'}) dans ${tournoiSelectionne} !`);
+  });
+}
+
+function entrainerClub() {
+  clubEndurance = Math.min(90, clubEndurance + 2);
+  if (clubEndurance >= 80) clubRang = "Élite Pi";
+  else if (clubEndurance >= 70) clubRang = "Pro";
+  localStorage.setItem('pfc_endurance', clubEndurance);
+  localStorage.setItem('pfc_rang', clubRang);
+  majInterfaceClub();
+}
+
+function majInterfaceClub() {
+  const elEnd = document.getElementById('club-endurance');
+  const elRang = document.getElementById('club-rang');
+  if (elEnd) elEnd.textContent = `${clubEndurance}/100`;
+  if (elRang) elRang.textContent = clubRang;
+}
+
+function changerSallePays() {
+  const sel = document.getElementById('select-pays');
+  const box = document.getElementById('liste-equipes-pays');
+  if (!sel || !box) return;
+  const data = sallesPays[sel.value];
+  if (data) {
+    box.innerHTML = `<strong>${data.drapeau} ${sel.value} (${data.inscrits}/8) :</strong> ` + data.equipes.join(' • ');
+  }
+}
+
+function participerCoupeDuMonde() {
+  const pays = document.getElementById('select-pays')?.value || "Togo";
+  ouvrirInscriptionTournoi(`Coupe du Monde (${pays})`);
+}
+
+function choisirTenue(c1, c2, c3, c4) {
+  tenueA = { principal: c1, secondaire: c2 };
+  tenueB = { principal: c3, secondaire: c4 };
+  localStorage.setItem('pfc_tenueA', JSON.stringify(tenueA));
+  localStorage.setItem('pfc_tenueB', JSON.stringify(tenueB));
+  appliquerCouleursTenuesUI();
+  if (!matchEnCours) dessinerStadeUltraRealiste(false);
+  alert("✅ Nouvelles tenues appliquées sur le terrain !");
+}
+
+function appliquerCouleursTenuesUI() {
+  const dotA = document.getElementById('dot-team-a');
+  const dotB = document.getElementById('dot-team-b');
+  if (dotA) dotA.style.background = tenueA.principal;
+  if (dotB) dotB.style.background = tenueB.principal;
+  function entrainerClub() {
+  clubEndurance = Math.min(90, clubEndurance + 2);
+  if (clubEndurance >= 80) clubRang = "Élite Pi";
+  else if (clubEndurance >= 70) clubRang = "Pro";
+  localStorage.setItem('pfc_endurance', clubEndurance);
+  localStorage.setItem('pfc_rang', clubRang);
+  majInterfaceClub();
+  alert(`💪 Entraînement terminé ! Endurance : ${clubEndurance}/100 (${clubRang})`);
+}
+
+function participerCoupeDuMonde() {
+  const pays = document.getElementById('select-pays-mondial')?.value || "Togo";
+  ouvrirInscriptionTournoi(`Coupe du Monde (${pays})`);
+}
+                                                                                         }
