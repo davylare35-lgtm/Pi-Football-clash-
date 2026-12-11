@@ -309,6 +309,23 @@
       <p style="font-size:12px;margin:6px 0">Rang actuel : <strong id="club-rang" style="color:#fbbf24">Académie</strong></p>
       <p style="font-size:12px;margin:6px 0">Endurance de l'effectif : <strong id="club-endurance" style="color:#34d399">60/100</strong></p>
       <button type="button" class="btn-main" onclick="lancerEntrainementSolo()">Entraîner l'équipe (+2 Endurance)</button>
+      <!-- RECRUTEMENT & AMÉLIORATION D'ÉQUIPE (60/100 -> 90/100) -->
+<div class="card" style="margin-top:10px;padding:10px">
+  <div style="font-weight:800;font-size:13px;color:#fbbf24;margin-bottom:6px">⚡ Recrutement & Performance (Max 90/100)</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px">
+    <button type="button" class="btn-pi" onclick="recruterNiveauJoueur('Elite')">⭐ Élite (0.05 Pi)</button>
+    <button type="button" class="btn-pi" onclick="recruterNiveauJoueur('Star')">🌟 Star (0.06 Pi)</button>
+    <button type="button" class="btn-pi" onclick="recruterNiveauJoueur('Legende')">👑 Légende (0.07 Pi)</button>
+    <button type="button" class="btn-tool" onclick="acheterPackEntrainement()">💪 Pack Entraînement (0.25 Pi)</button>
+  </div>
+</div>
+
+<!-- BADGES & TROPHÉES REMPORTÉS -->
+<div class="card" style="margin-top:10px;padding:10px">
+  <div style="font-weight:800;font-size:13px;color:#34d399;margin-bottom:6px">🏅 Mes Badges & Trophées</div>
+  <div id="liste-badges" style="margin-bottom:8px"></div>
+  <div id="liste-trophees"></div>
+</div>
     </div>
   </div>
 
