@@ -4,14 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Pi Football Clash</title>
-  <link rel="stylesheet" href="style.css?v=3" />
+  <link rel="stylesheet" href="style.css?v=4" />
   <script src="https://minepi.com"></script>
 </head>
 <body>
-    <!-- DÉTECTEUR D'ERREURS MOBILE -->
+  <!-- DÉTECTEUR D'ERREURS MOBILE -->
   <div id="debug-mobile" style="display:none;background:#dc2626;color:#fff;padding:12px;font-size:13px;font-weight:bold;position:fixed;top:0;left:0;right:0;z-index:999999;word-break:break-word;"></div>
   <script>
-    window.onerror = function(msg, url, line, col) {
+    window.onerror = function(msg, url, line) {
       const box = document.getElementById('debug-mobile');
       if (box) {
         box.style.display = 'block';
@@ -19,7 +19,6 @@
       }
     };
   </script>
-  
 
   <!-- MENU LATÉRAL (3 BARRES) -->
   <div id="side-drawer" class="drawer hidden">
@@ -65,7 +64,7 @@
 
   <!-- PROCLAMATION DES VICTOIRES & BADGES SUR L'ACCUEIL -->
   <div id="proclamation-banner" class="proclamation-box">
-    <span id="proclamation-text">🏆 Dernier Champion : FC Lomé (Vainqueur Duel Libre) • 🎖️ Badge Actif : Recrue</span>
+    <span id="proclamation-texte">🏆 Bienvenue sur Pi Football Clash • 🏅 Badge Actif : Pionnier Fondateur</span>
   </div>
 
   <!-- ========================================================= -->
@@ -98,8 +97,8 @@
 
     <div class="card">
       <h2>📅 Lancer une invitation de duel</h2>
-      <label for="in-equipe">Nom de votre club</label>
-      <input id="in-equipe" type="text" placeholder="Ex: FC Lomé, Lions Pi..." />
+      <label for="in-club">Nom de votre club</label>
+      <input id="in-club" type="text" placeholder="Ex: FC Lomé, Lions Pi..." />
 
       <div class="row-2">
         <div>
@@ -115,7 +114,7 @@
       <label for="in-mise">Catégorie & Récompense</label>
       <select id="in-mise">
         <option value="0">Entraînement / Match Amical (Gratuit)</option>
-        <option value="0.25" selected>Duel Libre Officiel - Mise 0.25 Pi (Gain 80% : 0.40 Pi)</option>
+        <option value="0.25" selected>Duel Libre Officiel - Mise 0.25 Pi (Gain 75% • Perdant 15%)</option>
       </select>
 
       <button type="button" class="btn-main" onclick="creerDefi()">Publier l'invitation (Expire après 72h)</button>
@@ -143,69 +142,8 @@
         <button type="button" class="btn-pi" onclick="envoyerChatDuel()">Envoyer</button>
       </div>
     </div>
-  </div>
-
-  <!-- ========================================================= -->
-  <!-- SECTION 2 : TERRAIN LIVE 11 VS 11 ULTRA-RÉALISTE           -->
-  <!-- ========================================================= -->
-  <div id="sec-terrain" class="section hidden">
-    <div class="terrain-toolbar" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-      <button type="button" class="btn-tool" onclick="naviguerVers('vestiaire')">👕 Tenues</button>
-      <span id="mode-badge" style="background:#059669;color:#fff;font-size:10px;font-weight:800;padding:3px 8px;border-radius:4px">SOLO IA</span>
-      <button type="button" class="btn-tool" id="btn-fullscreen" onclick="togglePleinEcran()">⛶ Plein Écran Horizontal</button>
-    </div>
-
-    <div id="game-container" class="game-arena" style="position:relative;background:#020617;border-radius:10px;overflow:hidden">
-      <!-- ALERTE ROTATION HORIZONTALE OBLIGATOIRE -->
-      <div id="rotate-overlay" class="hidden" style="position:fixed;inset:0;background:rgba(2,6,23,0.96);z-index:200000;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;color:#fff">
-        <div style="font-size:42px;margin-bottom:12px">📱🔄</div>
-        <div style="font-size:16px;font-weight:900;color:#fbbf24">TOURNEZ VOTRE TÉLÉPHONE À L'HORIZONTALE</div>
-        <div style="font-size:12px;color:#cbd5e1;margin-top:6px">Le match 11 vs 11 s'affiche en grand format paysage pour un contrôle optimal.</div>
-      </div>
-      <!-- BOUTON QUITTER PLEIN ÉCRAN -->
-      <button type="button" class="hidden" id="btn-exit-fs" onclick="togglePleinEcran()" style="position:fixed;top:8px;right:8px;z-index:100005;background:#ef4444;color:#fff;border:none;border-radius:6px;padding:6px 10px;font-weight:900;font-size:11px">✕ Quitter</button>
-
-      <!-- ÉCRAN 1 : COMPOSITION TACTIQUE 4-3-3 AVEC VISAGES & DRAPEAUX -->
-      <div id="ecran-compo" class="hidden" style="position:absolute;inset:0;background:linear-gradient(180deg,#064e3b,#022c22);z-index:50;padding:10px;display:flex;flex-direction:column;justify-content:space-between">
-        <div style="text-align:center">
-          <div style="font-size:13px;font-weight:900;color:#fbbf24">📋 COMPOSITION OFFICIELLE • TACTIQUE 4-3-3</div>
-          <div id="compo-affiche" style="font-size:11px;color:#e2e8f0;margin-top:2px">🇹🇬 Mon Club (4-3-3) VS 🇧🇷 Adversaire (4-3-3)</div>
         </div>
-        <div id="grille-433" style="flex:1;display:flex;flex-direction:column;justify-content:space-around;padding:6px 0"></div>
-        <button type="button" class="btn-main" style="margin-top:4px" onclick="passerAuStadeVide()">Entrer dans le stade ➔</button>
-      </div>
-
-      <!-- ÉCRAN 2 : STADE VIDE ÉCLAIRÉ "TOUCHEZ POUR CONTINUER" -->
-      <div id="ecran-touchez" class="hidden" onclick="lancerCinematiqueTunnel()" style="position:absolute;inset:0;background:rgba(2,6,23,0.65);z-index:45;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;text-align:center;padding:16px">
-        <div style="font-size:15px;font-weight:900;color:#fff;text-shadow:0 2px 10px #000">🏟️ STADE PI ARENA • PROJECTEURS ALLUMÉS</div>
-        <div style="margin-top:14px;padding:10px 18px;background:#fbbf24;color:#000;font-weight:900;font-size:13px;border-radius:20px;box-shadow:0 0 20px #fbbf24">👉 TOUCHEZ POUR CONTINUER</div>
-      </div>
-
-      <!-- HUD SUPÉRIEUR : SCORE + CHRONO -->
-      <div id="hud-match" style="display:flex;justify-content:space-between;align-items:center;background:rgba(15,23,42,0.9);padding:5px 10px;border-bottom:1px solid rgba(255,255,255,0.15);font-size:12px;font-weight:900">
-        <div style="display:flex;align-items:center;gap:5px">
-          <span id="dot-team-a" style="width:10px;height:10px;border-radius:50%;background:#f59e0b;display:inline-block"></span>
-          <span id="team-a-name">Mon Club</span>
-        </div>
-        <div style="background:#1e293b;padding:2px 10px;border-radius:6px;border:1px solid #fbbf24;color:#fff">
-          <span id="score-a" style="color:#fbbf24">0</span> - <span id="score-b" style="color:#38bdf8">0</span>
-          <span style="margin:0 6px;color:#64748b">|</span>
-          <span id="chrono" style="color:#34d399">02:00</span>
-        </div>
-        <div style="display:flex;align-items:center;gap:5px">
-          <span id="team-b-name">IA Club</span>
-          <span id="dot-team-b" style="width:10px;height:10px;border-radius:50%;background:#0284c7;display:inline-block"></span>
-        </div>
-      </div>
-
-      <!-- TERRAIN 2D + MINI-CARTE + BANNIÈRE DE BUT -->
-      <div class="canvas-wrap" style="position:relative;display:flex;justify-content:center;align-items:center;background:#020617">
-        <canvas id="stade" width="640" height="360" style="width:100%;max-height:74vh;display:block"></canvas>
-        <div id="goal-msg" class="goal-banner hidden" style="position:absolute;top:40%;left:50%;transform:translate(-50%,-50%);background:rgba(16,185,129,0.95);color:#fff;padding:10px 20px;border-radius:10px;font-weight:900;font-size:16px;z-index:30">⚽ BUUUUT !</div>
-      </div>
-
-      <div class="comment-bar" id="commentaire" style="font-size:11px;padding:4px 8px;background:#0f172a;color:#cbd5e1;text-align:center">Prêt pour le coup d'envoi !</div>
-<!-- ========================================================= -->
+        <!-- ========================================================= -->
   <!-- SECTION 2 : TERRAIN LIVE 11 VS 11 ULTRA-RÉALISTE           -->
   <!-- ========================================================= -->
   <div id="sec-terrain" class="section hidden">
@@ -275,7 +213,9 @@
     </div>
   </div>
 
-  <!-- SECTION 3 : COUPE 8 EXPRESS -->
+  <!-- ========================================================= -->
+  <!-- SECTION 3 : COUPE 8 EXPRESS                               -->
+  <!-- ========================================================= -->
   <div id="sec-tournoi" class="section hidden">
     <div class="card">
       <h2>🏆 Coupe 8 Express</h2>
@@ -283,12 +223,12 @@
       <div id="liste-coupe-8" style="margin:8px 0;font-size:12px">
         <div>1. FC Lomé • 2. Abidjan Stars • 3. Dakar Lions • 4. Douala Lions • 5. Cotonou FC • 6. Paris Pi FC</div>
       </div>
-      <button type="button" class="btn-main" onclick="rejoindreCoupeExpress()">Rejoindre la Coupe Express (6/8)</button>
+      <button type="button" class="btn-main" onclick="ouvrirInscriptionTournoi('Coupe 8 Express')">Rejoindre la Coupe Express (6/8)</button>
     </div>
   </div>
 
   <!-- FENÊTRE MODALE D'INSCRIPTION AUX TOURNOIS -->
-  <div id="modal-inscription" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px">
+  <div id="modal-tournoi" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px">
     <div class="card" style="width:100%;max-width:360px;border:2px solid #fbbf24">
       <h3 id="modal-tournoi-titre" style="color:#fbbf24;margin-bottom:8px">🏆 Inscription au Tournoi</h3>
       <label for="in-club-tournoi">Nom officiel de votre club</label>
@@ -301,53 +241,74 @@
       </div>
     </div>
   </div>
-
-  <!-- SECTION 4 : MON CLUB -->
+  <!-- ========================================================= -->
+  <!-- SECTION 4 : MON CLUB                                      -->
+  <!-- ========================================================= -->
   <div id="sec-equipe" class="section hidden">
     <div class="card">
       <h2>🛡️ Gestion de Mon Club</h2>
       <p style="font-size:12px;margin:6px 0">Rang actuel : <strong id="club-rang" style="color:#fbbf24">Académie</strong></p>
       <p style="font-size:12px;margin:6px 0">Endurance de l'effectif : <strong id="club-endurance" style="color:#34d399">60/100</strong></p>
-      <button type="button" class="btn-main" onclick="lancerEntrainementSolo()">Entraîner l'équipe (+2 Endurance)</button>
-      <!-- RECRUTEMENT & AMÉLIORATION D'ÉQUIPE (60/100 -> 90/100) -->
-<div class="card" style="margin-top:10px;padding:10px">
-  <div style="font-weight:800;font-size:13px;color:#fbbf24;margin-bottom:6px">⚡ Recrutement & Performance (Max 90/100)</div>
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px">
-    <button type="button" class="btn-pi" onclick="recruterNiveauJoueur('Elite')">⭐ Élite (0.05 Pi)</button>
-    <button type="button" class="btn-pi" onclick="recruterNiveauJoueur('Star')">🌟 Star (0.06 Pi)</button>
-    <button type="button" class="btn-pi" onclick="recruterNiveauJoueur('Legende')">👑 Légende (0.07 Pi)</button>
-    <button type="button" class="btn-tool" onclick="acheterPackEntrainement()">💪 Pack Entraînement (0.25 Pi)</button>
-  </div>
-</div>
+      <button type="button" class="btn-main" onclick="lancerEntrainementSolo()">Entraîner l'équipe (+2 Endurance après victoire)</button>
 
-<!-- BADGES & TROPHÉES REMPORTÉS -->
-<div class="card" style="margin-top:10px;padding:10px">
-  <div style="font-weight:800;font-size:13px;color:#34d399;margin-bottom:6px">🏅 Mes Badges & Trophées</div>
-  <div id="liste-badges" style="margin-bottom:8px"></div>
-  <div id="liste-trophees"></div>
-</div>
+      <!-- RECRUTEMENT & AMÉLIORATION D'ÉQUIPE (60/100 -> 90/100) -->
+      <div class="card" style="margin-top:10px;padding:10px">
+        <div style="font-weight:800;font-size:13px;color:#fbbf24;margin-bottom:6px">⚡ Recrutement & Performance (Max 90/100)</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px">
+          <button type="button" class="btn-pi" onclick="recruterNiveauJoueur('Elite')">⭐ Élite (0.05 Pi)</button>
+          <button type="button" class="btn-pi" onclick="recruterNiveauJoueur('Star')">🌟 Star (0.06 Pi)</button>
+          <button type="button" class="btn-pi" onclick="recruterNiveauJoueur('Legende')">👑 Légende (0.07 Pi)</button>
+          <button type="button" class="btn-tool" onclick="acheterPackEntrainement()">💪 Pack Entraînement (0.25 Pi)</button>
+        </div>
+      </div>
+
+      <!-- BADGES & TROPHÉES REMPORTÉS -->
+      <div class="card" style="margin-top:10px;padding:10px">
+        <div style="font-weight:800;font-size:13px;color:#34d399;margin-bottom:6px">🏅 Mes Badges & Trophées</div>
+        <div id="liste-badges" style="margin-bottom:8px"></div>
+        <div id="liste-trophees"></div>
+      </div>
     </div>
   </div>
 
-  <!-- SECTION 5 : COUPE DU MONDE -->
+  <!-- ========================================================= -->
+  <!-- SECTION 5 : COUPE DU MONDE PAR PAYS + CHAT VESTIAIRE      -->
+  <!-- ========================================================= -->
   <div id="sec-mondial" class="section hidden">
     <div class="card">
       <h2>🌍 Coupe du Monde par Pays</h2>
       <label for="select-pays-mondial">Choisissez votre salle nationale</label>
       <select id="select-pays-mondial" onchange="changerSallePays()">
-        <option value="Togo">🇹🇬 Togo (6/8)</option>
-        <option value="Côte d'Ivoire">🇨🇮 Côte d'Ivoire (5/8)</option>
-        <option value="Sénégal">🇸🇳 Sénégal (7/8)</option>
-        <option value="Cameroun">🇨🇲 Cameroun (4/8)</option>
-        <option value="Bénin">🇧🇯 Bénin (6/8)</option>
-        <option value="France">🇫🇷 France (5/8)</option>
+        <option value="Togo">🇹🇬 Togo</option>
+        <option value="Côte d'Ivoire">🇨🇮 Côte d'Ivoire</option>
+        <option value="Sénégal">🇸🇳 Sénégal</option>
+        <option value="Cameroun">🇨🇲 Cameroun</option>
+        <option value="Bénin">🇧🇯 Bénin</option>
+        <option value="France">🇫🇷 France</option>
       </select>
+
+      <div id="info-salle-pays" style="margin-top:8px;font-size:12px;color:#fbbf24"></div>
       <div id="liste-equipes-pays" style="margin:10px 0"></div>
-      <button type="button" class="btn-main" onclick="ouvrirInscriptionTournoi('Coupe du Monde')">Participer à la Coupe du Monde</button>
+      <button type="button" class="btn-main" onclick="ouvrirInscriptionTournoi('Coupe du Monde')">Participer à la Coupe du Monde (1 Pi)</button>
+
+      <!-- TIRAGE AU SORT 2x2 & MATCHS DE LA SALLE -->
+      <div id="tirage-pays-box" style="margin-top:12px"></div>
+    </div>
+
+    <!-- CHAT DU VESTIAIRE NATIONAL -->
+    <div class="card" style="margin-top:12px">
+      <h2>💬 Chat du Vestiaire National</h2>
+      <div id="chat-vestiaire-messages" class="chat-box"></div>
+      <div class="chat-input-row">
+        <input type="text" id="in-chat-vestiaire" placeholder="Discuter avec les équipes du pays..." />
+        <button type="button" class="btn-pi" onclick="envoyerChatVestiaire()">Envoyer</button>
+      </div>
     </div>
   </div>
 
-  <!-- SECTION 6 : VESTIAIRE & CHANGEMENT DE TENUES -->
+  <!-- ========================================================= -->
+  <!-- SECTION 6 : VESTIAIRE & CHANGEMENT DE TENUES              -->
+  <!-- ========================================================= -->
   <div id="sec-vestiaire" class="section hidden">
     <div class="card">
       <h2>👕 Vestiaire & Choix des Tenues</h2>
@@ -361,18 +322,25 @@
     </div>
   </div>
 
-  <!-- SECTION 7 : PALMARÈS & RÈGLES -->
+  <!-- ========================================================= -->
+  <!-- SECTION 7 : PALMARÈS & RÈGLES                             -->
+  <!-- ========================================================= -->
   <div id="sec-palmares" class="section hidden">
     <div class="card">
-      <h2>🏆 Palmarès & Badges</h2>
-      <p style="font-size:12px">🎖️ Badge Actif : <strong>Recrue Pi</strong></p>
+      <h2>🏆 Palmarès & Supporters</h2>
+      <p style="font-size:12px;color:#cbd5e1;margin-bottom:8px">Retrouvez vos distinctions et vos trophées dans l'onglet <strong>Mon Club</strong>.</p>
+      <button type="button" class="btn-pi" onclick="naviguerVers('equipe')">Voir mes Badges & Trophées</button>
     </div>
   </div>
 
   <div id="sec-regles" class="section hidden">
     <div class="card">
       <h2>📜 Règles & Répartition des Pi</h2>
-      <p style="font-size:12px;line-height:1.5">• Matchs 11 vs 11 de 2 minutes.<br>• Duels officiels : 80 % de la cagnotte reversée au vainqueur, 20 % plateforme.</p>
+      <p style="font-size:12px;line-height:1.5">
+        • Matchs 11 vs 11 de 2 minutes en plein écran horizontal.<br>
+        • Duels libres officiels : 75 % au gagnant, 15 % au perdant, 10 % plateforme.<br>
+        • Coupe du Monde par pays : salles de 8 équipes max (clôture auto à 8 inscrits ou après 48h), tirage 2x2 et matchs à 18:00.
+      </p>
     </div>
   </div>
 
@@ -396,6 +364,6 @@
     window.firestoreTools = { collection, addDoc, getDocs, onSnapshot, query, orderBy, doc, updateDoc };
   </script>
 
-  <script src="game.js?v=16"></script>
+  <script src="game.js?v=17"></script>
 </body>
-        </html>
+  </html>
