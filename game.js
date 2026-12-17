@@ -53,7 +53,60 @@ let ballon = { x: 320, y: 180, vx: 0, vy: 0, porteur: null };
 let joyInput = { dx: 0, dy: 0, actif: false };
 let modePleinEcranActif = false;
 
+let cameraShake = 0;
+let particules = [];
+let filetImpact = { cote: null, y: 180, force: 0 };
+let arbitrageState = { actif: false, timer: 0, type: '', message: '', couleur: '#fbbf24' };
+let cartonsJoueurs = {};
+let passeAppuiDebut = 0;
+let fouleNode = null;
+let fouleGain = null;
+
+function demarrerAmbianceFoule() {
+  try {
+    if (fouleNode) return;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const bufferSize = ctx.sampleRate * 2;
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * 0.45;
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+    noise.loop = true;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 620;
+    filter.Q.value = 0.7;
+
+    const gain = ctx.createGain();
+    gain.gain.value = 0.035;
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    noise.start();
+    fouleNode = { ctx, noise, filter };
+    fouleGain = gain;
+  } catch (e) {}
+}
+
+function modulerFoule(niveau, dureeMs = 1400) {
+  if (!fouleGain || !fouleNode) return;
+  try {
+    const t = fouleNode.ctx.currentTime;
+    fouleGain.gain.cancelScheduledValues(t);
+    fouleGain.gain.linearRampToValueAtTime(niveau, t + 0.15);
+    fouleGain.gain.linearRampToValueAtTime(0.035, t + dureeMs / 1000);
+  } catch (e) {}
+}
+
 function jouerSonStade(type) {
+  demarrerAmbianceFoule();
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
@@ -63,29 +116,65 @@ function jouerSonStade(type) {
     osc.connect(gain);
     gain.connect(ctx.destination);
 
-    if (type === 'sifflet') {
+    if (type === 'sifflet' || type === 'faute') {
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(2800, ctx.currentTime);
-      osc.frequency.setValueAtTime(2400, ctx.currentTime + 0.12);
-      gain.gain.setValueAtTime(0.15, ctx.currentTime);
+      osc.frequency.setValueAtTime(2850, ctx.currentTime);
+      osc.frequency.setValueAtTime(type === 'faute' ? 2150 : 2450, ctx.currentTime + 0.11);
+      gain.gain.setValueAtTime(0.16, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + (type === 'faute' ? 0.48 : 0.32));
       osc.start();
-      osc.stop(ctx.currentTime + 0.35);
-    } else if (type === 'frappe') {
+      osc.stop(ctx.currentTime + (type === 'faute' ? 0.5 : 0.34));
+    } else if (type === 'frappe' || type === 'passe') {
       osc.type = 'triangle';
-      osc.frequency.setValueAtTime(140, ctx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(40, ctx.currentTime + 0.12);
-      gain.gain.setValueAtTime(0.25, ctx.currentTime);
+      osc.frequency.setValueAtTime(type === 'frappe' ? 165 : 120, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(36, ctx.currentTime + 0.11);
+      gain.gain.setValueAtTime(type === 'frappe' ? 0.28 : 0.16, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.12);
       osc.start();
-      osc.stop(ctx.currentTime + 0.12);
-    } else if (type === 'but') {
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(320, ctx.currentTime);
-      osc.frequency.linearRampToValueAtTime(640, ctx.currentTime + 0.5);
+      osc.stop(ctx.currentTime + 0.13);
+    } else if (type === 'poteau' || type === 'filet') {
+      osc.type = type === 'poteau' ? 'square' : 'triangle';
+      osc.frequency.setValueAtTime(type === 'poteau' ? 520 : 95, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(type === 'poteau' ? 190 : 42, ctx.currentTime + 0.2);
       gain.gain.setValueAtTime(0.2, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.22);
       osc.start();
-      osc.stop(ctx.currentTime + 0.55);
+      osc.stop(ctx.currentTime + 0.23);
+    } else if (type === 'but') {
+      modulerFoule(0.18, 2500);
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(300, ctx.currentTime);
+      osc.frequency.linearRampToValueAtTime(620, ctx.currentTime + 0.45);
+      gain.gain.setValueAtTime(0.18, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.58);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.6);
     }
   } catch (e) {}
+}
+
+function emettreParticules(x, y, couleur, nombre = 12, vitesse = 3.2) {
+  for (let i = 0; i < nombre; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const v = (0.35 + Math.random() * 0.85) * vitesse;
+    particules.push({
+      x,
+      y,
+      vx: Math.cos(a) * v,
+      vy: Math.sin(a) * v,
+      vie: 18 + Math.floor(Math.random() * 14),
+      maxVie: 32,
+      taille: 2 + Math.random() * 2.5,
+      couleur
+    });
+  }
+}
+
+function declencherArbitrage(type, message, couleur, callbackFin) {
+  arbitrageState = { actif: true, timer: 95, type, message, couleur, callbackFin };
+  const comm = document.getElementById('commentaire');
+  if (comm) comm.textContent = message;
+  jouerSonStade('faute');
 }
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -570,9 +659,83 @@ function initEquipes11v11() {
     { x: 355, y: 75 }, { x: 340, y: 180 }, { x: 355, y: 285 }
   ];
 
-  equipeA = posA.map((p, i) => ({ ...p, baseX: p.x, baseY: p.y, num: i + 1, pas: 0, peau: i % 2 === 0 ? '#8d5524' : '#e0ac69' }));
-  equipeB = posB.map((p, i) => ({ ...p, baseX: p.x, baseY: p.y, num: i + 1, pas: 0, peau: i % 3 === 0 ? '#5c3818' : '#f1c27d' }));
-  ballon = { x: 320, y: 180, vx: 0, vy: 0, porteur: equipeA[9] };
+  equipeA = posA.map((p, i) => ({
+    ...p,
+    baseX: p.x,
+    baseY: p.y,
+    vx: 0,
+    vy: 0,
+    dirX: 1,
+    dirY: 0,
+    num: i + 1,
+    pas: 0,
+    tirAnim: 0,
+    plongeon: 0,
+    expulse: false,
+    peau: i % 2 === 0 ? '#8d5524' : '#e0ac69'
+  }));
+  equipeB = posB.map((p, i) => ({
+    ...p,
+    baseX: p.x,
+    baseY: p.y,
+    vx: 0,
+    vy: 0,
+    dirX: -1,
+    dirY: 0,
+    num: i + 1,
+    pas: 0,
+    tirAnim: 0,
+    plongeon: 0,
+    expulse: false,
+    peau: i % 3 === 0 ? '#5c3818' : '#f1c27d'
+  }));
+  cartonsJoueurs = {};
+  ballon = { x: 320, y: 180, z: 0, vx: 0, vy: 0, vz: 0, spin: 0, porteur: equipeA[9], dernierCamp: 'A' };
+}
+
+function deplacerAvecContournement(j, cibleX, cibleY, vitesse, adversaires) {
+  let dx = cibleX - j.x;
+  let dy = cibleY - j.y;
+  const dist = Math.hypot(dx, dy) || 1;
+  dx /= dist;
+  dy /= dist;
+
+  for (let i = 0; i < adversaires.length; i++) {
+    const adv = adversaires[i];
+    if (adv.expulse) continue;
+    const ox = j.x - adv.x;
+    const oy = j.y - adv.y;
+    const dAdv = Math.hypot(ox, oy);
+    if (dAdv > 0.1 && dAdv < 28) {
+      const rep = (28 - dAdv) / 28;
+      dx += (ox / dAdv) * rep * 1.4;
+      dy += (oy / dAdv) * rep * 1.4;
+    }
+  }
+
+  const norm = Math.hypot(dx, dy) || 1;
+  const pas = Math.min(dist, vitesse);
+  j.vx = (dx / norm) * pas;
+  j.vy = (dy / norm) * pas;
+  j.x = Math.max(38, Math.min(602, j.x + j.vx));
+  j.y = Math.max(38, Math.min(322, j.y + j.vy));
+  if (pas > 0.25) {
+    j.dirX = dx / norm;
+    j.dirY = dy / norm;
+    j.pas += pas * 0.18;
+  }
+}
+
+function remiseEnJeu(type, x, y, couleur = '#fbbf24', msg = '') {
+  declencherArbitrage(type, msg, couleur, () => {
+    ballon.x = Math.max(44, Math.min(596, x));
+    ballon.y = Math.max(42, Math.min(318, y));
+    ballon.z = 0;
+    ballon.vx = 0;
+    ballon.vy = 0;
+    ballon.vz = 0;
+    ballon.porteur = null;
+  });
 }
 
 function boucleJeu() {
@@ -584,6 +747,30 @@ function boucleJeu() {
 
 function mettreAJourPhysique() {
   pubOffset = (pubOffset + 1.2) % 640;
+  if (cameraShake > 0.1) cameraShake *= 0.86;
+  else cameraShake = 0;
+  if (filetImpact.force > 0.1) filetImpact.force *= 0.9;
+  else filetImpact.force = 0;
+
+  for (let i = particules.length - 1; i >= 0; i--) {
+    const p = particules[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vx *= 0.92;
+    p.vy *= 0.92;
+    p.vie--;
+    if (p.vie <= 0) particules.splice(i, 1);
+  }
+
+  if (arbitrageState.actif) {
+    arbitrageState.timer--;
+    if (arbitrageState.timer <= 0) {
+      const cb = arbitrageState.callbackFin;
+      arbitrageState.actif = false;
+      if (typeof cb === 'function') cb();
+    }
+    return;
+  }
 
   if (gameState === 'walkout') {
     cineTimer--;
@@ -608,19 +795,19 @@ function mettreAJourPhysique() {
       demarrerChronoMatch();
       activerPleinEcranMatchAuto();
       const comm = document.getElementById('commentaire');
-      if (comm) comm.textContent = "⚽ Coup d'envoi sifflé ! Guidez votre joueur avec le joystick !";
+      if (comm) comm.textContent = "⚽ Coup d'envoi ! Appui court = Passe proche • Appui long = Profondeur";
     }
     return;
   }
 
-  const vitesseJoueur = 3.2 * (clubEndurance / 70);
-  let joueurActif = equipeA.find(j => j.actif) || equipeA[9];
+  const vitesseJoueur = 3.25 * (clubEndurance / 70);
+  let joueurActif = equipeA.find(j => j.actif && !j.expulse) || equipeA.find(j => !j.expulse) || equipeA[9];
 
   if (!ballon.porteur || !equipeA.includes(ballon.porteur)) {
-    let plusProche = equipeA[9];
+    let plusProche = joueurActif;
     let minDist = 9999;
     equipeA.forEach(j => {
-      if (j.role === 'GK') return;
+      if (j.role === 'GK' || j.expulse) return;
       const d = Math.hypot(ballon.x - j.x, ballon.y - j.y);
       if (d < minDist) { minDist = d; plusProche = j; }
     });
@@ -629,169 +816,133 @@ function mettreAJourPhysique() {
     joueurActif = plusProche;
   }
 
-  if (joyInput.actif && joueurActif) {
-    joueurActif.x = Math.max(38, Math.min(602, joueurActif.x + joyInput.dx * vitesseJoueur));
-    joueurActif.y = Math.max(38, Math.min(322, joueurActif.y + joyInput.dy * vitesseJoueur));
-    joueurActif.pas += 0.42;
+  if (joyInput.actif && joueurActif && !joueurActif.expulse) {
+    joueurActif.vx = joyInput.dx * vitesseJoueur;
+    joueurActif.vy = joyInput.dy * vitesseJoueur;
+    joueurActif.x = Math.max(38, Math.min(602, joueurActif.x + joueurActif.vx));
+    joueurActif.y = Math.max(38, Math.min(322, joueurActif.y + joueurActif.vy));
+    joueurActif.dirX = joyInput.dx;
+    joueurActif.dirY = joyInput.dy;
+    joueurActif.pas += Math.hypot(joueurActif.vx, joueurActif.vy) * 0.18;
+  } else if (joueurActif) {
+    joueurActif.vx *= 0.7;
+    joueurActif.vy *= 0.7;
   }
 
-  equipeA.forEach(j => {
-    if (j.actif) return;
+  const aPossessionA = ballon.porteur && equipeA.includes(ballon.porteur);
+  equipeA.forEach((j, idx) => {
+    if (j.tirAnim > 0) j.tirAnim--;
+    if (j.plongeon !== 0) j.plongeon *= 0.88;
+    if (Math.abs(j.plongeon) < 0.05) j.plongeon = 0;
+    if (j.expulse || j.actif) return;
+
     if (j.role === 'GK') {
-      j.x = 52;
-      j.y += (Math.max(142, Math.min(218, ballon.y)) - j.y) * 0.12;
+      const cibleY = Math.max(140, Math.min(220, ballon.y));
+      if (ballon.vx < -5 && ballon.x < 180 && Math.abs(cibleY - j.y) > 10) {
+        j.plongeon = cibleY > j.y ? 1 : -1;
+      }
+      j.x = 50;
+      j.y += (cibleY - j.y) * 0.14;
+      j.y = Math.max(138, Math.min(222, j.y));
+    } else if (aPossessionA && idx >= 5) {
+      const decalageAppel = (idx % 2 === 0 ? -28 : 28) + Math.sin(Date.now() * 0.003 + idx) * 18;
+      const cibleX = Math.min(565, Math.max(j.baseX + 45, ballon.x + 75 + (idx >= 8 ? 55 : 0)));
+      const cibleY = Math.max(52, Math.min(308, j.baseY + decalageAppel));
+      deplacerAvecContournement(j, cibleX, cibleY, 2.35, equipeB);
     } else {
       const distBallon = Math.hypot(ballon.x - j.x, ballon.y - j.y);
-      let cibleX = j.baseX + (ballon.x - 320) * 0.35;
-      let cibleY = j.baseY + (ballon.y - 180) * 0.25;
-      if (ballon.porteur && equipeB.includes(ballon.porteur) && distBallon < 110) {
+      let cibleX = j.baseX + (ballon.x - 320) * 0.38;
+      let cibleY = j.baseY + (ballon.y - 180) * 0.28;
+      if (!aPossessionA && distBallon < 115) {
         cibleX = ballon.x;
         cibleY = ballon.y;
       }
-      j.x += (cibleX - j.x) * 0.045;
-      j.y += (cibleY - j.y) * 0.045;
-      j.x = Math.max(40, Math.min(600, j.x));
-      j.y = Math.max(40, Math.min(320, j.y));
-      j.pas += 0.18;
+      deplacerAvecContournement(j, cibleX, cibleY, 2.1, equipeB);
     }
   });
 
-  const ordonnesB = [...equipeB].filter(j => j.role !== 'GK').sort((a, b) =>
+  const ordonnesB = [...equipeB].filter(j => j.role !== 'GK' && !j.expulse).sort((a, b) =>
     Math.hypot(ballon.x - a.x, ballon.y - a.y) - Math.hypot(ballon.x - b.x, ballon.y - b.y)
   );
   const presseursB = ordonnesB.slice(0, 2);
 
-  equipeB.forEach(j => {
+  equipeB.forEach((j, idx) => {
+    if (j.tirAnim > 0) j.tirAnim--;
+    if (j.plongeon !== 0) j.plongeon *= 0.88;
+    if (Math.abs(j.plongeon) < 0.05) j.plongeon = 0;
+    if (j.expulse) return;
+
     if (j.role === 'GK') {
-      j.x = 588;
-      j.y += (Math.max(142, Math.min(218, ballon.y)) - j.y) * 0.12;
+      const cibleY = Math.max(140, Math.min(220, ballon.y));
+      if (ballon.vx > 5 && ballon.x > 460 && Math.abs(cibleY - j.y) > 10) {
+        j.plongeon = cibleY > j.y ? 1 : -1;
+      }
+      j.x = 590;
+      j.y += (cibleY - j.y) * 0.14;
+      j.y = Math.max(138, Math.min(222, j.y));
     } else if (presseursB.includes(j) && ballon.porteur !== j) {
-      const dist = Math.hypot(ballon.x - j.x, ballon.y - j.y) || 1;
-      j.x += ((ballon.x - j.x) / dist) * 2.15;
-      j.y += ((ballon.y - j.y) / dist) * 2.15;
-      j.pas += 0.32;
+      deplacerAvecContournement(j, ballon.x, ballon.y, 2.2, equipeA);
     } else if (ballon.porteur !== j) {
-      const cibleX = j.baseX + (ballon.x - 320) * 0.3;
-      const cibleY = j.baseY + (ballon.y - 180) * 0.25;
-      j.x += (cibleX - j.x) * 0.04;
-      j.y += (cibleY - j.y) * 0.04;
-      j.pas += 0.16;
+      const appelX = ballon.porteur && equipeB.includes(ballon.porteur) && idx >= 7 ? ballon.x - 70 : j.baseX + (ballon.x - 320) * 0.34;
+      const cibleY = j.baseY + (ballon.y - 180) * 0.26;
+      deplacerAvecContournement(j, Math.max(65, appelX), cibleY, 1.95, equipeA);
     }
-    j.x = Math.max(40, Math.min(600, j.x));
-    j.y = Math.max(40, Math.min(320, j.y));
   });
 
   if (ballon.porteur) {
-    const dir = equipeA.includes(ballon.porteur) ? 1 : -1;
-    ballon.x = ballon.porteur.x + dir * 12;
-    ballon.y = ballon.porteur.y + 8;
+    const p = ballon.porteur;
+    const estA = equipeA.includes(p);
+    ballon.dernierCamp = estA ? 'A' : 'B';
+    const dirX = p.dirX || (estA ? 1 : -1);
+    const dirY = p.dirY || 0;
+    const toucheDribble = 10 + Math.abs(Math.sin(p.pas * 1.4)) * 6;
+    const cibleBx = p.x + dirX * toucheDribble;
+    const cibleBy = p.y + dirY * toucheDribble + 4;
+    ballon.vx = (cibleBx - ballon.x) * 0.42;
+    ballon.vy = (cibleBy - ballon.y) * 0.42;
+    ballon.x += ballon.vx;
+    ballon.y += ballon.vy;
+    ballon.z = Math.max(0, ballon.z * 0.7);
 
-    if (equipeB.includes(ballon.porteur)) {
-      ballon.porteur.x -= 2.3;
-      ballon.porteur.y += Math.sin(Date.now() / 220) * 1.6;
-      ballon.porteur.pas += 0.38;
-      if (ballon.porteur.x < 145 && Math.random() < 0.045) {
-        const angle = Math.atan2(180 - ballon.y, 48 - ballon.x);
+    if (!estA) {
+      deplacerAvecContournement(p, 95, 180 + Math.sin(Date.now() / 240) * 38, 2.25, equipeA);
+      if (p.x < 155 && Math.random() < 0.045) {
+        const angle = Math.atan2(180 + (Math.random() - 0.5) * 52 - ballon.y, 44 - ballon.x);
+        p.tirAnim = 12;
         ballon.porteur = null;
-        ballon.vx = Math.cos(angle) * 8.5;
-        ballon.vy = Math.sin(angle) * 8.5;
+        ballon.vx = Math.cos(angle) * 8.8;
+        ballon.vy = Math.sin(angle) * 8.8;
+        ballon.vz = 2.6;
+        cameraShake = 5;
+        emettreParticules(ballon.x, ballon.y, '#fde047', 8, 2.5);
         jouerSonStade('frappe');
       }
     }
   } else {
     ballon.x += ballon.vx;
     ballon.y += ballon.vy;
-    ballon.vx *= 0.96;
-    ballon.vy *= 0.96;
-
-    if (ballon.y < 36 || ballon.y > 324) {
-      ballon.vy *= -0.8;
-      ballon.y = Math.max(36, Math.min(324, ballon.y));
-    }
-
-    if (ballon.x > 602 && ballon.y > 135 && ballon.y < 225) {
-      scoreA++;
-      signalerBut("⚽ BUUUUT POUR MON CLUB !");
-      return;
-    }
-    if (ballon.x < 38 && ballon.y > 135 && ballon.y < 225) {
-      scoreB++;
-      signalerBut("⚽ BUT DE L'ADVERSAIRE !");
-      return;
-    }
-    if (ballon.x < 36 || ballon.x > 604) {
-      ballon.vx *= -0.7;
-      ballon.x = Math.max(36, Math.min(604, ballon.x));
-    }
-
-    [...equipeA, ...equipeB].forEach(j => {
-      if (Math.hypot(ballon.x - j.x, ballon.y - j.y) < 15) {
-        ballon.porteur = j;
-        ballon.vx = 0;
-        ballon.vy = 0;
-        if (equipeA.includes(j) && j.role !== 'GK') {
-          equipeA.forEach(p => p.actif = false);
-          j.actif = true;
-        }
+    ballon.vx *= 0.968;
+    ballon.vy *= 0.968;
+    if (ballon.z > 0 || ballon.vz !== 0) {
+      ballon.z += ballon.vz;
+      ballon.vz -= 0.28;
+      if (ballon.z <= 0) {
+        ballon.z = 0;
+        ballon.vz = Math.abs(ballon.vz) > 0.9 ? -ballon.vz * 0.48 : 0;
+        if (Math.abs(ballon.vz) > 0.6) jouerSonStade('passe');
       }
-    });
-  }
-}
-
-function actionTacle() {
-  if (!matchEnCours) return;
-  const joueur = equipeA.find(j => j.actif) || equipeA[9];
-  if (!joueur) return;
-  const dist = Math.hypot(ballon.x - joueur.x, ballon.y - joueur.y) || 1;
-  joueur.x = Math.max(38, Math.min(602, joueur.x + ((ballon.x - joueur.x) / dist) * 22));
-  joueur.y = Math.max(38, Math.min(322, joueur.y + ((ballon.y - joueur.y) / dist) * 22));
-  if (Math.hypot(ballon.x - joueur.x, ballon.y - joueur.y) < 28) {
-    ballon.porteur = joueur;
-    ballon.vx = 0;
-    ballon.vy = 0;
-    jouerSonStade('frappe');
-    const comm = document.getElementById('commentaire');
-    if (comm) comm.textContent = "🛡️ Tacle glissé propre ! Ballon récupéré !";
-  }
-}
-
-function actionPasse() {
-  if (!matchEnCours) return;
-  const joueur = equipeA.find(j => j.actif) || equipeA[9];
-  if (ballon.porteur !== joueur) { actionTacle(); return; }
-  let cible = null;
-  let minDist = 9999;
-  equipeA.forEach(j => {
-    if (j === joueur || j.role === 'GK') return;
-    const d = Math.hypot(j.x - joueur.x, j.y - joueur.y);
-    if (d < minDist) { minDist = d; cible = j; }
-  });
-  if (cible) {
-    const angle = Math.atan2(cible.y - ballon.y, cible.x - ballon.x);
-    ballon.porteur = null;
-    ballon.vx = Math.cos(angle) * 7.8;
-    ballon.vy = Math.sin(angle) * 7.8;
-    equipeA.forEach(p => p.actif = false);
-    cible.actif = true;
-    jouerSonStade('frappe');
-    const comm = document.getElementById('commentaire');
-    if (comm) comm.textContent = "👟 Passe précise vers le coéquipier !";
-  }
-}
-
-function actionTir() {
-  if (!matchEnCours) return;
-  const joueur = equipeA.find(j => j.actif) || equipeA[9];
-  if (ballon.porteur !== joueur) { actionTacle(); return; }
-  const cibleY = 180 + (Math.random() - 0.5) * 55;
-  const angle = Math.atan2(cibleY - ballon.y, 608 - ballon.x);
-  ballon.porteur = null;
-  ballon.vx = Math.cos(angle) * 10.5;
-  ballon.vy = Math.sin(angle) * 10.5;
-  jouerSonStade('frappe');
-  const comm = document.getElementById('commentaire');
-  if (comm) comm.textContent = "🔥 Frappe puissante au but !";
     }
+
+    const poteaux = [
+      { x: 34, y: 135 }, { x: 34, y: 225 },
+      { x: 606, y: 135 }, { x: 606, y: 225 }
+    ];
+    for (let i = 0; i < poteaux.length; i++) {
+      const pot = poteaux[i];
+      const dp = Math.hypot(ballon.x - pot.x, ballon.y - pot.y);
+      if (dp < 7.5) {
+        const nx = (ballon.x - pot.x) / (dp || 1);
+
 function signalerBut(texte) {
   jouerSonStade('but');
   majScoreboard();
@@ -917,21 +1068,50 @@ function terminerMatchEtRepartirGains() {
 // =========================================================
 // 6. RENDU 2D : JOUEURS ANIMÉS & BALLON HAUTE VISIBILITÉ
 // =========================================================
+function dessinerJambeIK(ctx, hx, hy, angleCuisse, pliGenou, couleurPeau, couleurChaussette) {
+  const lenCuisse = 6.2;
+  const lenTibia = 6.0;
+  const gx = hx + Math.sin(angleCuisse) * lenCuisse;
+  const gy = hy + Math.cos(angleCuisse) * lenCuisse;
+  const angleTibia = angleCuisse - pliGenou;
+  const px = gx + Math.sin(angleTibia) * lenTibia;
+  const py = gy + Math.cos(angleTibia) * lenTibia;
+
+  ctx.strokeStyle = couleurPeau;
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.moveTo(hx, hy);
+  ctx.lineTo(gx, gy);
+  ctx.stroke();
+
+  ctx.strokeStyle = couleurChaussette;
+  ctx.lineWidth = 2.8;
+  ctx.beginPath();
+  ctx.moveTo(gx, gy);
+  ctx.lineTo(px, py);
+  ctx.stroke();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(px - 2.2, py - 1.2, 4.8, 2.8);
+}
+
 function dessinerJoueurHumain(ctx, j, couleurMaillot, couleurShort, estActif, aLeBallon, estMonEquipe) {
+  if (j.expulse) return;
   const x = j.x;
   const y = j.y;
-  const t = (j.pas || 0) + Date.now() * 0.008;
-  const jambeG = Math.sin(t) * 5;
-  const jambeD = Math.sin(t + Math.PI) * 5;
-  const rebond = Math.abs(Math.cos(t)) * 1.8;
+  const vitesse = Math.hypot(j.vx || 0, j.vy || 0);
+  const enCourse = vitesse > 0.25 || gameState === 'walkout' || gameState === 'handshake';
+  const t = j.pas || 0;
+  const amp = enCourse ? Math.min(1, 0.35 + vitesse * 0.25) : 0.08;
+  const rebond = enCourse ? Math.abs(Math.cos(t)) * 1.9 * amp : 0;
 
   if (estActif) {
     ctx.beginPath();
     ctx.ellipse(x, y + 12, 16, 7, 0, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.32)';
     ctx.fill();
     ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 2.4;
     ctx.stroke();
 
     ctx.fillStyle = '#38bdf8';
@@ -941,8 +1121,8 @@ function dessinerJoueurHumain(ctx, j, couleurMaillot, couleurShort, estActif, aL
   } else if (estMonEquipe) {
     ctx.beginPath();
     ctx.ellipse(x, y + 12, 11, 4.5, 0, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(52, 211, 153, 0.8)';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(52, 211, 153, 0.78)';
+    ctx.lineWidth = 1.4;
     ctx.stroke();
   }
 
@@ -961,68 +1141,105 @@ function dessinerJoueurHumain(ctx, j, couleurMaillot, couleurShort, estActif, aL
   ctx.fillStyle = 'rgba(0,0,0,0.45)';
   ctx.fill();
 
-  ctx.strokeStyle = j.peau || '#8d5524';
-  ctx.lineWidth = 3.5;
-  ctx.beginPath();
-  ctx.moveTo(x - 4, y + 1 - rebond);
-  ctx.lineTo(x - 4 + jambeG * 0.6, y + 11);
-  ctx.moveTo(x + 4, y + 1 - rebond);
-  ctx.lineTo(x + 4 + jambeD * 0.6, y + 11);
-  ctx.stroke();
+  ctx.save();
+  ctx.translate(x, y);
+  if (j.plongeon && Math.abs(j.plongeon) > 0.05) {
+    ctx.rotate(j.plongeon * 0.95);
+    ctx.translate(0, Math.abs(j.plongeon) * 4);
+  }
 
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(x - 6 + jambeG * 0.6, y + 10, 4, 3);
-  ctx.fillRect(x + 2 + jambeD * 0.6, y + 10, 4, 3);
+  const peau = j.peau || '#8d5524';
+  const tirSwing = j.tirAnim > 0 ? Math.sin((j.tirAnim / 14) * Math.PI) * 0.95 : 0;
+  const angG = Math.sin(t) * 0.65 * amp;
+  const angD = Math.sin(t + Math.PI) * 0.65 * amp + tirSwing;
+  const pliG = Math.max(0.08, Math.cos(t) * 0.55 * amp);
+  const pliD = Math.max(0.08, Math.cos(t + Math.PI) * 0.55 * amp + tirSwing * 0.45);
+
+  dessinerJambeIK(ctx, -3.5, 1 - rebond, angG, pliG, peau, couleurShort);
+  dessinerJambeIK(ctx, 3.5, 1 - rebond, angD, pliD, peau, couleurShort);
 
   ctx.fillStyle = couleurShort;
-  ctx.fillRect(x - 7, y - 3 - rebond, 14, 6);
+  ctx.fillRect(-7, -3 - rebond, 14, 6);
 
   ctx.fillStyle = j.role === 'GK' ? '#10b981' : couleurMaillot;
-  ctx.fillRect(x - 8, y - 15 - rebond, 16, 12);
+  ctx.fillRect(-8, -15 - rebond, 16, 12);
   ctx.strokeStyle = 'rgba(255,255,255,0.8)';
   ctx.lineWidth = 1;
-  ctx.strokeRect(x - 8, y - 15 - rebond, 16, 12);
+  ctx.strokeRect(-8, -15 - rebond, 16, 12);
 
   if (j.num) {
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 7px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(j.num, x, y - 6 - rebond);
+    ctx.fillText(j.num, 0, -6 - rebond);
   }
 
-  ctx.strokeStyle = j.peau || '#8d5524';
+  const bras = Math.sin(t) * 4.5 * amp;
+  ctx.strokeStyle = peau;
   ctx.lineWidth = 2.8;
   ctx.beginPath();
-  ctx.moveTo(x - 8, y - 13 - rebond);
-  ctx.lineTo(x - 12 - jambeG * 0.5, y - 4 - rebond);
-  ctx.moveTo(x + 8, y - 13 - rebond);
-  ctx.lineTo(x + 12 - jambeD * 0.5, y - 4 - rebond);
+  ctx.moveTo(-8, -13 - rebond);
+  ctx.lineTo(-12 - bras * 0.5, -4 - rebond);
+  ctx.moveTo(8, -13 - rebond);
+  ctx.lineTo(12 + bras * 0.5, -4 - rebond);
   ctx.stroke();
 
   ctx.beginPath();
-  ctx.arc(x, y - 20 - rebond, 5.5, 0, Math.PI * 2);
-  ctx.fillStyle = j.peau || '#8d5524';
+  ctx.arc(0, -20 - rebond, 5.5, 0, Math.PI * 2);
+  ctx.fillStyle = peau;
   ctx.fill();
   ctx.beginPath();
-  ctx.arc(x, y - 21.5 - rebond, 5.2, Math.PI, Math.PI * 2);
+  ctx.arc(0, -21.5 - rebond, 5.2, Math.PI, Math.PI * 2);
   ctx.fillStyle = '#0f172a';
   ctx.fill();
-                         }
+  ctx.restore();
+}
+
+function dessinerFilet(ctx, cote, xLigne, yHaut, yBas) {
+  const prof = cote === 'G' ? -13 : 13;
+  const impact = filetImpact.cote === cote ? filetImpact.force : 0;
+  ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+  ctx.lineWidth = 0.8;
+  for (let y = yHaut; y <= yBas; y += 9) {
+    const dist = Math.max(0, 1 - Math.abs(y - filetImpact.y) / 45);
+    const decal = (cote === 'G' ? -1 : 1) * impact * dist;
+    ctx.beginPath();
+    ctx.moveTo(xLigne, y);
+    ctx.lineTo(xLigne + prof + decal, y);
+    ctx.stroke();
+  }
+  for (let s = 0; s <= 3; s++) {
+    const t = s / 3;
+    const xBase = xLigne + prof * t;
+    ctx.beginPath();
+    for (let y = yHaut; y <= yBas; y += 6) {
+      const dist = Math.max(0, 1 - Math.abs(y - filetImpact.y) / 45);
+      const decal = (cote === 'G' ? -1 : 1) * impact * t * dist;
+      if (y === yHaut) ctx.moveTo(xBase + decal, y);
+      else ctx.lineTo(xBase + decal, y);
+    }
+    ctx.stroke();
+  }
+}
+
 function dessinerStadeUltraRealiste(stadeVide = false) {
   const canvas = document.getElementById('stade');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
-  const w = canvas.width;
-  const h = canvas.height;
+  const w = 640;
+  const h = 360;
 
   ctx.save();
-  if (!stadeVide && cameraZoom > 1.01) {
+  ctx.scale(canvas.width / w, canvas.height / h);
+
+  const shakeX = cameraShake > 0 ? (Math.random() - 0.5) * cameraShake * 2 : 0;
+  const shakeY = cameraShake > 0 ? (Math.random() - 0.5) * cameraShake * 2 : 0;
+  if (!stadeVide && (cameraZoom > 1.01 || cameraShake > 0)) {
     const halfW = (w / 2) / cameraZoom;
     const halfH = (h / 2) / cameraZoom;
     const fx = Math.max(halfW, Math.min(w - halfW, cameraFocus.x));
     const fy = Math.max(halfH, Math.min(h - halfH, cameraFocus.y));
-
-    ctx.translate(w / 2, h / 2);
+    ctx.translate(w / 2 + shakeX, h / 2 + shakeY);
     ctx.scale(cameraZoom, cameraZoom);
     ctx.translate(-fx, -fy);
   }
@@ -1041,7 +1258,7 @@ function dessinerStadeUltraRealiste(stadeVide = false) {
     const couleursFoule = ['#f59e0b', '#38bdf8', '#ef4444', '#10b981', '#ffffff', '#a855f7'];
     const saut = Math.sin(Date.now() / 160) * 2;
     for (let sx = 24; sx < w - 20; sx += 11) {
-      ctx.fillStyle = couleursFoule[(sx / 11) % couleursFoule.length];
+      ctx.fillStyle = couleursFoule[Math.floor(sx / 11) % couleursFoule.length];
       ctx.beginPath();
       ctx.arc(sx, 8 + saut, 3.5, 0, Math.PI * 2);
       ctx.arc(sx, h - 8 - saut, 3.5, 0, Math.PI * 2);
@@ -1065,7 +1282,7 @@ function dessinerStadeUltraRealiste(stadeVide = false) {
     ctx.fillRect(px + i * (pw / 14), py, pw / 14, ph);
   }
 
-  ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+  ctx.strokeStyle = 'rgba(255,255,255,0.92)';
   ctx.lineWidth = 2;
   ctx.strokeRect(px + 4, py + 4, pw - 8, ph - 8);
   ctx.beginPath();
@@ -1077,15 +1294,30 @@ function dessinerStadeUltraRealiste(stadeVide = false) {
   ctx.arc(w / 2, h / 2, 42, 0, Math.PI * 2);
   ctx.stroke();
 
-  ctx.strokeRect(px + 4, h / 2 - 75, 78, 150);
-  ctx.strokeRect(px + pw - 82, h / 2 - 75, 78, 150);
+  ctx.strokeRect(px + 4, h / 2 - 75, 88, 150);
+  ctx.strokeRect(px + pw - 92, h / 2 - 75, 88, 150);
+  ctx.strokeRect(px + 4, h / 2 - 38, 34, 76);
+  ctx.strokeRect(px + pw - 38, h / 2 - 38, 34, 76);
 
-  ctx.fillStyle = 'rgba(255,255,255,0.35)';
-  ctx.fillRect(px - 6, h / 2 - 45, 10, 90);
-  ctx.fillRect(px + pw - 4, h / 2 - 45, 10, 90);
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(104, h / 2, 2.5, 0, Math.PI * 2);
+  ctx.arc(w - 104, h / 2, 2.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(104, h / 2, 34, -0.68, 0.68);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(w - 104, h / 2, 34, Math.PI - 0.68, Math.PI + 0.68);
+  ctx.stroke();
+
+  dessinerFilet(ctx, 'G', px + 4, h / 2 - 45, h / 2 + 45);
+  dessinerFilet(ctx, 'D', px + pw - 4, h / 2 - 45, h / 2 + 45);
   ctx.strokeStyle = '#ffffff';
-  ctx.strokeRect(px - 6, h / 2 - 45, 10, 90);
-  ctx.strokeRect(px + pw - 4, h / 2 - 45, 10, 90);
+  ctx.lineWidth = 2.6;
+  ctx.strokeRect(px - 9, h / 2 - 45, 13, 90);
+  ctx.strokeRect(px + pw - 4, h / 2 - 45, 13, 90);
 
   if (!stadeVide) {
     dessinerJoueurHumain(ctx, { x: w / 2, y: 120, pas: 0, peau: '#e0ac69' }, '#111827', '#111827', false, false, false);
@@ -1095,13 +1327,25 @@ function dessinerStadeUltraRealiste(stadeVide = false) {
     equipeA.forEach(j => dessinerJoueurHumain(ctx, j, tenueA.principal, tenueA.secondaire, j.actif, ballon.porteur === j, true));
     equipeB.forEach(j => dessinerJoueurHumain(ctx, j, tenueB.principal, tenueB.secondaire, false, ballon.porteur === j, false));
 
+    for (let i = 0; i < particules.length; i++) {
+      const p = particules[i];
+      ctx.globalAlpha = Math.max(0, p.vie / p.maxVie);
+      ctx.fillStyle = p.couleur;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.taille, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    const bz = ballon.z || 0;
+    const rayonBalle = 6.2 + Math.min(3.5, bz * 0.14);
     ctx.beginPath();
-    ctx.arc(ballon.x, ballon.y + 3, 6.5, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.ellipse(ballon.x, ballon.y + 4, 6.2, 3.2, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.48)';
     ctx.fill();
 
     ctx.beginPath();
-    ctx.arc(ballon.x, ballon.y, 6.5, 0, Math.PI * 2);
+    ctx.arc(ballon.x, ballon.y - bz, rayonBalle, 0, Math.PI * 2);
     ctx.fillStyle = '#ffffff';
     ctx.fill();
     ctx.strokeStyle = '#000000';
@@ -1109,7 +1353,7 @@ function dessinerStadeUltraRealiste(stadeVide = false) {
     ctx.stroke();
 
     ctx.beginPath();
-    ctx.arc(ballon.x, ballon.y, 2.5, 0, Math.PI * 2);
+    ctx.arc(ballon.x, ballon.y - bz, 2.3, 0, Math.PI * 2);
     ctx.fillStyle = '#0f172a';
     ctx.fill();
   }
@@ -1125,26 +1369,11 @@ function dessinerStadeUltraRealiste(stadeVide = false) {
   ctx.restore();
 
   if (!stadeVide) {
-    const mw = 110, mh = 62;
-    const mx = (w - mw) / 2, my = h - mh - 6;
-    ctx.fillStyle = 'rgba(2,6,23,0.78)';
-    ctx.fillRect(mx, my, mw, mh);
-    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(mx, my, mw, mh);
+    ctx.save();
+    ctx.scale(canvas.width / w, canvas.height / h);
 
-    equipeA.forEach(j => {
-      ctx.fillStyle = tenueA.principal;
-      ctx.fillRect(mx + (j.x / w) * mw - 1.5, my + (j.y / h) * mh - 1.5, 3, 3);
-    });
-    equipeB.forEach(j => {
-      ctx.fillStyle = tenueB.principal;
-      ctx.fillRect(mx + (j.x / w) * mw - 1.5, my + (j.y / h) * mh - 1.5, 3, 3);
-    });
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(mx + (ballon.x / w) * mw - 1.5, my + (ballon.y / h) * mh - 1.5, 3, 3);
-  }
-}
+    if (arbitrageState.actif) {
+      ctx.fillStyle = 'rgba(2,6,23,0.88)';
 
 // =========================================================
 // 7. JOYSTICK TACTILE & PLEIN ÉCRAN HORIZONTAL AUTOMATIQUE
