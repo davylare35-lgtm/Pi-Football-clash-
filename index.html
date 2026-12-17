@@ -192,7 +192,7 @@
 
       <!-- TERRAIN 2D + MINI-CARTE + BANNIÈRE DE BUT -->
       <div class="canvas-wrap" style="position:relative;display:flex;justify-content:center;align-items:center;background:#020617">
-        <canvas id="stade" width="640" height="360" style="width:100%;max-height:74vh;display:block"></canvas>
+        <canvas id="stade" width="960" height="540" style="width:100%;aspect-ratio:16/9;max-height:74vh;display:block"></canvas>
         <div id="goal-msg" class="goal-banner hidden" style="position:absolute;top:40%;left:50%;transform:translate(-50%,-50%);background:rgba(16,185,129,0.95);color:#fff;padding:10px 20px;border-radius:10px;font-weight:900;font-size:16px;z-index:30">⚽ BUUUUT !</div>
       </div>
 
@@ -206,7 +206,7 @@
 
         <div style="display:flex;gap:10px;align-items:center">
           <button type="button" ontouchstart="event.preventDefault();actionTacle()" onclick="actionTacle()" style="width:54px;height:54px;border-radius:50%;border:2px solid #fff;background:#ef4444;color:#fff;font-weight:900;font-size:10px;touch-action:manipulation">TACLE</button>
-          <button type="button" ontouchstart="event.preventDefault();actionPasse()" onclick="actionPasse()" style="width:58px;height:58px;border-radius:50%;border:2px solid #fff;background:#0284c7;color:#fff;font-weight:900;font-size:11px;touch-action:manipulation">PASSE</button>
+          <button type="button" ontouchstart="event.preventDefault();passeAppuiDebut=Date.now()" ontouchend="event.preventDefault();actionPasse()" onmousedown="passeAppuiDebut=Date.now()" onmouseup="actionPasse()" style="width:58px;height:58px;border-radius:50%;border:2px solid #fff;background:#0284c7;color:#fff;font-weight:900;font-size:11px;touch-action:manipulation">PASSE</button>
           <button type="button" ontouchstart="event.preventDefault();actionTir()" onclick="actionTir()" style="width:64px;height:64px;border-radius:50%;border:2px solid #fff;background:#10b981;color:#fff;font-weight:900;font-size:12px;touch-action:manipulation">TIR</button>
         </div>
       </div>
@@ -364,6 +364,6 @@
     window.firestoreTools = { collection, addDoc, getDocs, onSnapshot, query, orderBy, doc, updateDoc };
   </script>
 
-  <script src="game.js?v=17"></script>
+  <script src="game.js?v=18"></script>
 </body>
   </html>
