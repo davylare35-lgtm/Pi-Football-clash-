@@ -942,6 +942,189 @@ function mettreAJourPhysique() {
       const dp = Math.hypot(ballon.x - pot.x, ballon.y - pot.y);
       if (dp < 7.5) {
         const nx = (ballon.x - pot.x) / (dp || 1);
+        const ny = (ballon.y - pot.y) / (dp || 1);
+        ballon.vx = nx * Math.max(4.5, Math.hypot(ballon.vx, ballon.vy) * 0.8);
+        ballon.vy = ny * Math.max(4.5, Math.hypot(ballon.vx, ballon.vy) * 0.8);
+        cameraShake = 6;
+        emettreParticules(pot.x, pot.y, '#ffffff', 12, 3.2);
+        jouerSonStade('poteau');
+      }
+    }
+
+    if (ballon.y < 34 || ballon.y > 326) {
+      const toucheY = ballon.y < 34 ? 46 : 314;
+      remiseEnJeu('TOUCHE', ballon.x, toucheY, '#38bdf8', '🚩 Touche signalée par l’arbitre de touche');
+      return;
+    }
+
+    if (ballon.x > 604 && ballon.y > 135 && ballon.y < 225) {
+      filetImpact = { cote: 'D', y: ballon.y, force: 14 };
+      cameraShake = 9;
+      emettreParticules(604, ballon.y, '#34d399', 18, 4);
+      jouerSonStade('filet');
+      scoreA++;
+      signalerBut("⚽ BUUUUT POUR MON CLUB !");
+      return;
+    }
+    if (ballon.x < 36 && ballon.y > 135 && ballon.y < 225) {
+      filetImpact = { cote: 'G', y: ballon.y, force: 14 };
+      cameraShake = 9;
+      emettreParticules(36, ballon.y, '#f87171', 18, 4);
+      jouerSonStade('filet');
+      scoreB++;
+      signalerBut("⚽ BUT DE L'ADVERSAIRE !");
+      return;
+    }
+
+    if (ballon.x > 604) {
+      if (ballon.dernierCamp === 'A') {
+        remiseEnJeu('6M', 555, 180, '#e2e8f0', '🥅 Sortie de but (6 mètres)');
+      } else {
+        remiseEnJeu('CORNER', 596, ballon.y < 180 ? 44 : 316, '#fbbf24', '🚩 Corner accordé !');
+      }
+      return;
+    }
+    if (ballon.x < 36) {
+      if (ballon.dernierCamp === 'B') {
+        remiseEnJeu('6M', 85, 180, '#e2e8f0', '🥅 Sortie de but (6 mètres)');
+      } else {
+        remiseEnJeu('CORNER', 44, ballon.y < 180 ? 44 : 316, '#fbbf24', '🚩 Corner accordé !');
+      }
+      return;
+    }
+
+    if (ballon.z < 14) {
+      [...equipeA, ...equipeB].forEach(j => {
+        if (j.expulse) return;
+        const rayon = j.role === 'GK' && j.plongeon !== 0 ? 22 : 14;
+        if (Math.hypot(ballon.x - j.x, ballon.y - j.y) < rayon) {
+          ballon.porteur = j;
+          ballon.vx = 0;
+          ballon.vy = 0;
+          ballon.vz = 0;
+          if (equipeA.includes(j) && j.role !== 'GK') {
+            equipeA.forEach(p => p.actif = false);
+            j.actif = true;
+          }
+        }
+      });
+    }
+  }
+
+  cameraFocus.x += (ballon.x - cameraFocus.x) * 0.1;
+  cameraFocus.y += (ballon.y - cameraFocus.y) * 0.1;
+  cameraZoom = 1.24;
+}
+
+function actionTacle() {
+  if (!matchEnCours || arbitrageState.actif) return;
+  const joueur = equipeA.find(j => j.actif && !j.expulse) || equipeA[9];
+  if (!joueur) return;
+  const dist = Math.hypot(ballon.x - joueur.x, ballon.y - joueur.y) || 1;
+  joueur.x = Math.max(38, Math.min(602, joueur.x + ((ballon.x - joueur.x) / dist) * 24));
+  joueur.y = Math.max(38, Math.min(322, joueur.y + ((ballon.y - joueur.y) / dist) * 24));
+  emettreParticules(joueur.x, joueur.y + 9, '#4ade80', 12, 3.0);
+  emettreParticules(joueur.x, joueur.y + 9, '#a16207', 6, 2.2);
+
+  if (ballon.porteur && equipeB.includes(ballon.porteur) && Math.hypot(ballon.porteur.x - joueur.x, ballon.porteur.y - joueur.y) < 22 && Math.random() < 0.18) {
+    const cle = 'A_' + joueur.num;
+    cartonsJoueurs[cle] = (cartonsJoueurs[cle] || 0) + 1;
+    const dansSurface = joueur.x < 122 && joueur.y > 105 && joueur.y < 255;
+    if (cartonsJoueurs[cle] >= 2) {
+      joueur.expulse = true;
+      joueur.actif = false;
+      declencherArbitrage('VAR • ROUGE', '🟥 VAR : 2e carton jaune = EXPULSION (# ' + joueur.num + ')', '#ef4444', () => {
+        ballon.porteur = null;
+      });
+    } else if (dansSurface) {
+      declencherArbitrage('VAR • PENALTY', '📺 VAR confirmée : PENALTY + 🟨 Carton jaune (# ' + joueur.num + ')', '#facc15', () => {
+        ballon.x = 104;
+        ballon.y = 180;
+        ballon.porteur = null;
+      });
+    } else {
+      declencherArbitrage('FAUTE • JAUNE', '🟨 Faute sifflée : Carton jaune (# ' + joueur.num + ')', '#facc15', () => {
+        ballon.porteur = null;
+      });
+    }
+    return;
+  }
+
+  if (Math.hypot(ballon.x - joueur.x, ballon.y - joueur.y) < 30) {
+    ballon.porteur = joueur;
+    ballon.vx = 0;
+    ballon.vy = 0;
+    ballon.z = 0;
+    jouerSonStade('frappe');
+    const comm = document.getElementById('commentaire');
+    if (comm) comm.textContent = "🛡️ Tacle glissé propre ! Ballon récupéré !";
+  }
+}
+
+function actionPasse(enProfondeur = false) {
+  if (!matchEnCours || arbitrageState.actif) return;
+  const joueur = equipeA.find(j => j.actif && !j.expulse) || equipeA[9];
+  if (ballon.porteur !== joueur) { actionTacle(); return; }
+
+  const duree = passeAppuiDebut > 0 ? Date.now() - passeAppuiDebut : 0;
+  passeAppuiDebut = 0;
+  const modeProfondeur = enProfondeur || duree > 220;
+
+  let cible = null;
+  let meilleurScore = -99999;
+  equipeA.forEach(j => {
+    if (j === joueur || j.role === 'GK' || j.expulse) return;
+    const d = Math.hypot(j.x - joueur.x, j.y - joueur.y);
+    if (d < 18) return;
+    let minAdv = 999;
+    equipeB.forEach(adv => {
+      if (!adv.expulse) minAdv = Math.min(minAdv, Math.hypot(adv.x - j.x, adv.y - j.y));
+    });
+    const bonusAvant = modeProfondeur ? (j.x - joueur.x) * 1.6 : -d * 0.9;
+    const score = bonusAvant + Math.min(minAdv, 70) * 0.8;
+    if (score > meilleurScore) {
+      meilleurScore = score;
+      cible = j;
+    }
+  });
+
+  if (cible) {
+    const avanceX = modeProfondeur ? Math.min(585, cible.x + 48) : cible.x + (cible.vx || 0) * 6;
+    const avanceY = modeProfondeur ? Math.max(46, Math.min(314, cible.y + (cible.vy || 0) * 8)) : cible.y + (cible.vy || 0) * 6;
+    const angle = Math.atan2(avanceY - ballon.y, avanceX - ballon.x);
+    const vitesse = modeProfondeur ? 9.1 : 7.4;
+    joueur.tirAnim = 9;
+    ballon.porteur = null;
+    ballon.vx = Math.cos(angle) * vitesse;
+    ballon.vy = Math.sin(angle) * vitesse;
+    ballon.vz = modeProfondeur ? 1.8 : 0.4;
+    equipeA.forEach(p => p.actif = false);
+    cible.actif = true;
+    emettreParticules(ballon.x, ballon.y, '#38bdf8', 6, 2.0);
+    jouerSonStade('passe');
+    const comm = document.getElementById('commentaire');
+    if (comm) comm.textContent = modeProfondeur ? "⚡ Passe en profondeur dans l’espace !" : "👟 Passe courte au coéquipier démarqué !";
+  }
+}
+
+function actionTir() {
+  if (!matchEnCours || arbitrageState.actif) return;
+  const joueur = equipeA.find(j => j.actif && !j.expulse) || equipeA[9];
+  if (ballon.porteur !== joueur) { actionTacle(); return; }
+  const cibleY = 180 + (Math.random() - 0.5) * 58;
+  const angle = Math.atan2(cibleY - ballon.y, 608 - ballon.x);
+  joueur.tirAnim = 14;
+  ballon.porteur = null;
+  ballon.vx = Math.cos(angle) * 11.2;
+  ballon.vy = Math.sin(angle) * 11.2;
+  ballon.vz = 2.9;
+  cameraShake = 6.5;
+  modulerFoule(0.11, 1000);
+  emettreParticules(ballon.x, ballon.y, '#fbbf24', 12, 3.6);
+  jouerSonStade('frappe');
+  const comm = document.getElementById('commentaire');
+  if (comm) comm.textContent = "🔥 Frappe puissante au but !";
+      }
 
 function signalerBut(texte) {
   jouerSonStade('but');
@@ -1374,6 +1557,49 @@ function dessinerStadeUltraRealiste(stadeVide = false) {
 
     if (arbitrageState.actif) {
       ctx.fillStyle = 'rgba(2,6,23,0.88)';
+      ctx.fillRect(145, 16, 350, 32);
+      ctx.strokeStyle = arbitrageState.couleur;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(145, 16, 350, 32);
+      ctx.fillStyle = arbitrageState.couleur;
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(arbitrageState.type + ' — ' + arbitrageState.message, w / 2, 36);
+    }
+
+    const mw = 136, mh = 76;
+    const mx = (w - mw) / 2, my = h - mh - 5;
+    ctx.fillStyle = 'rgba(2,6,23,0.84)';
+    ctx.fillRect(mx, my, mw, mh);
+    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(mx, my, mw, mh);
+    ctx.beginPath();
+    ctx.moveTo(mx + mw / 2, my);
+    ctx.lineTo(mx + mw / 2, my + mh);
+    ctx.stroke();
+
+    equipeA.forEach(j => {
+      if (j.expulse) return;
+      ctx.fillStyle = j.actif ? '#38bdf8' : tenueA.principal;
+      ctx.beginPath();
+      ctx.arc(mx + (j.x / w) * mw, my + (j.y / h) * mh, j.actif ? 3 : 2.1, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    equipeB.forEach(j => {
+      if (j.expulse) return;
+      ctx.fillStyle = tenueB.principal;
+      ctx.beginPath();
+      ctx.arc(mx + (j.x / w) * mw, my + (j.y / h) * mh, 2.1, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(mx + (ballon.x / w) * mw, my + (ballon.y / h) * mh, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
 
 // =========================================================
 // 7. JOYSTICK TACTILE & PLEIN ÉCRAN HORIZONTAL AUTOMATIQUE
