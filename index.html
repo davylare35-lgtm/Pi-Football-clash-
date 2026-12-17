@@ -192,7 +192,7 @@
 
       <!-- TERRAIN 2D + MINI-CARTE + BANNIÈRE DE BUT -->
       <div class="canvas-wrap" style="position:relative;display:flex;justify-content:center;align-items:center;background:#020617">
-        <canvas id="stade" width="960" height="540" style="width:100%;aspect-ratio:16/9;max-height:74vh;display:block"></canvas>
+        <canvas id="stade" width="960" height="540" style="width:100vw;height:100vh;display:block;object-fit:fill"></canvas>
         <div id="goal-msg" class="goal-banner hidden" style="position:absolute;top:40%;left:50%;transform:translate(-50%,-50%);background:rgba(16,185,129,0.95);color:#fff;padding:10px 20px;border-radius:10px;font-weight:900;font-size:16px;z-index:30">⚽ BUUUUT !</div>
       </div>
 
@@ -364,6 +364,6 @@
     window.firestoreTools = { collection, addDoc, getDocs, onSnapshot, query, orderBy, doc, updateDoc };
   </script>
 
-  <script src="game.js?v=19"></script>
+  <script src="game.js?v=20"></script>
 </body>
   </html>
