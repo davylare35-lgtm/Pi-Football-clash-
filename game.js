@@ -692,7 +692,6 @@ function initEquipes11v11() {
   cartonsJoueurs = {};
   ballon = { x: 320, y: 180, z: 0, vx: 0, vy: 0, vz: 0, spin: 0, porteur: equipeA[9], dernierCamp: 'A' };
 }
-
 function deplacerAvecContournement(j, cibleX, cibleY, vitesse, adversaires) {
   let dx = cibleX - j.x;
   let dy = cibleY - j.y;
@@ -700,16 +699,18 @@ function deplacerAvecContournement(j, cibleX, cibleY, vitesse, adversaires) {
   dx /= dist;
   dy /= dist;
 
-  for (let i = 0; i < adversaires.length; i++) {
-    const adv = adversaires[i];
-    if (adv.expulse) continue;
-    const ox = j.x - adv.x;
-    const oy = j.y - adv.y;
-    const dAdv = Math.hypot(ox, oy);
-    if (dAdv > 0.1 && dAdv < 28) {
-      const rep = (28 - dAdv) / 28;
-      dx += (ox / dAdv) * rep * 1.4;
-      dy += (oy / dAdv) * rep * 1.4;
+  const tous = [...equipeA, ...equipeB];
+  for (let i = 0; i < tous.length; i++) {
+    const autre = tous[i];
+    if (autre === j || autre.expulse) continue;
+    const ox = j.x - autre.x;
+    const oy = j.y - autre.y;
+    const dAutre = Math.hypot(ox, oy);
+    const rayonMin = adversaires.includes(autre) ? 34 : 52;
+    if (dAutre > 0.1 && dAutre < rayonMin) {
+      const rep = (rayonMin - dAutre) / rayonMin;
+      dx += (ox / dAutre) * rep * 2.1;
+      dy += (oy / dAutre) * rep * 2.1;
     }
   }
 
@@ -717,8 +718,10 @@ function deplacerAvecContournement(j, cibleX, cibleY, vitesse, adversaires) {
   const pas = Math.min(dist, vitesse);
   j.vx = (dx / norm) * pas;
   j.vy = (dy / norm) * pas;
-  j.x = Math.max(38, Math.min(602, j.x + j.vx));
-  j.y = Math.max(38, Math.min(322, j.y + j.vy));
+  const minX = j.role === 'GK' ? 22 : 95;
+  const maxX = j.role === 'GK' ? 618 : 545;
+  j.x = Math.max(minX, Math.min(maxX, j.x + j.vx));
+  j.y = Math.max(24, Math.min(336, j.y + j.vy));
   if (pas > 0.25) {
     j.dirX = dx / norm;
     j.dirY = dy / norm;
@@ -1377,33 +1380,52 @@ function dessinerJoueurHumain(ctx, j, couleurMaillot, couleurShort, estActif, aL
   ctx.fill();
   ctx.restore();
 }
-
 function dessinerFilet(ctx, cote, xLigne, yHaut, yBas) {
-  const prof = cote === 'G' ? -13 : 13;
+  const dir = cote === 'G' ? -1 : 1;
+  const prof = 18 * dir;
   const impact = filetImpact.cote === cote ? filetImpact.force : 0;
-  ctx.strokeStyle = 'rgba(255,255,255,0.55)';
-  ctx.lineWidth = 0.8;
-  for (let y = yHaut; y <= yBas; y += 9) {
+
+  ctx.fillStyle = 'rgba(2, 6, 23, 0.52)';
+  ctx.beginPath();
+  ctx.moveTo(xLigne, yHaut);
+  ctx.lineTo(xLigne + prof, yHaut + 5);
+  ctx.lineTo(xLigne + prof, yBas - 5);
+  ctx.lineTo(xLigne, yBas);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.62)';
+  ctx.lineWidth = 0.9;
+  for (let y = yHaut; y <= yBas; y += 8) {
     const dist = Math.max(0, 1 - Math.abs(y - filetImpact.y) / 45);
-    const decal = (cote === 'G' ? -1 : 1) * impact * dist;
+    const decal = dir * impact * dist;
     ctx.beginPath();
     ctx.moveTo(xLigne, y);
-    ctx.lineTo(xLigne + prof + decal, y);
+    ctx.lineTo(xLigne + prof + decal, y + (180 - y) * 0.05);
     ctx.stroke();
   }
-  for (let s = 0; s <= 3; s++) {
+  for (let s = 1; s <= 3; s++) {
     const t = s / 3;
     const xBase = xLigne + prof * t;
     ctx.beginPath();
-    for (let y = yHaut; y <= yBas; y += 6) {
-      const dist = Math.max(0, 1 - Math.abs(y - filetImpact.y) / 45);
-      const decal = (cote === 'G' ? -1 : 1) * impact * t * dist;
-      if (y === yHaut) ctx.moveTo(xBase + decal, y);
-      else ctx.lineTo(xBase + decal, y);
-    }
+    ctx.moveTo(xBase, yHaut + 5 * t);
+    ctx.lineTo(xBase, yBas - 5 * t);
     ctx.stroke();
   }
-}
+
+  ctx.strokeStyle = '#f8fafc';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(xLigne, yHaut);
+  ctx.lineTo(xLigne, yBas);
+  ctx.stroke();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(xLigne, yHaut, 3.4, 0, Math.PI * 2);
+  ctx.arc(xLigne, yBas, 3.4, 0, Math.PI * 2);
+  ctx.fill();
+    }
 
 function dessinerStadeUltraRealiste(stadeVide = false) {
   const canvas = document.getElementById('stade');
