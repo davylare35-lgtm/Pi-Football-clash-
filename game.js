@@ -1481,7 +1481,7 @@ function dessinerStadeUltraRealiste(stadeVide = false) {
   ctx.fillText(pubTexte + pubTexte, 30 - (pubOffset % 260), 28);
   ctx.fillText(pubTexte + pubTexte, 30 - (pubOffset % 260), h - 23);
 
-  const px = 30, py = 32, pw = w - 60, ph = h - 64;
+  const px = 18, py = 14, pw = w - 36, ph = h - 28;
   for (let i = 0; i < 14; i++) {
     ctx.fillStyle = i % 2 === 0 ? '#15803d' : '#166534';
     ctx.fillRect(px + i * (pw / 14), py, pw / 14, ph);
